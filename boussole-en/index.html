@@ -228,13 +228,23 @@ a:hover { color:var(--accent); text-decoration-color:var(--accent); }
 .guide-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; }
 .guide-form label { font-size:.8rem; color:var(--ink-2); display:grid; gap:3px; }
 .guide-form input, .guide-form select { font:inherit; font-size:.95rem; padding:6px 8px; border:1px solid #D8D8D2; border-radius:6px; background:#fff; }
+.chain { margin:0; padding-left:1.3rem; display:grid; gap:8px; } .chain li { padding-left:4px; }
+.caveat { border-left:3px solid var(--ink); padding:4px 0 4px 14px; font-size:.95rem; color:var(--ink-2); }
+.hbr .ex { font-size:.8rem; color:var(--ink-3); }
+.hbr.wide:has(.ex) { grid-template-columns:minmax(150px,240px) 1fr 44px 28px; }
+.hbt .avg { position:absolute; top:-3px; bottom:-3px; border-left:1.5px dashed var(--ink); }
+.stk { display:grid; grid-template-columns:210px 1fr; gap:8px; align-items:center; font-size:.86rem; padding:3px 0; }
+.stb { display:flex; height:20px; gap:2px; }
+.stb i { display:flex; align-items:center; justify-content:center; height:100%; border-radius:3px; }
+.stb em { font-style:normal; color:#fff; font-size:.74rem; font-weight:600; }
+.helps { background:var(--accent-soft); border-radius:6px; padding:10px 14px; }
 .foot { font-size:.82rem; color:var(--ink-3); border-top:1px solid var(--rule); padding-top:12px; }
 </style>
 </head>
 <body>
 <div class="wrap">
 <div class="top"><a class="brand" href="../">Adrien Joly</a><span class="tag">The Compass of courses · <a href="https://politiques-educatives.github.io/boussole/">Version française</a></span></div>
-<nav class="pnav" aria-label="Sections"><a href="#ai-now">AI and hiring</a><a href="#ai-courses">Courses and AI</a><a href="#guide">Voice guide</a><a href="#e0">Steps 1 to 5</a><a href="#uni-success">Success by course</a><a href="#uni-selection">Who enters</a><a href="#e5">Jobs and AI</a></nav>
+<nav class="pnav" aria-label="Sections"><a href="#origin">Background and success</a><a href="#ai-now">AI and hiring</a><a href="#ai-courses">Courses and AI</a><a href="#guide">Voice guide</a><a href="#e0">Steps 1 to 5</a><a href="#uni-success">Success by course</a><a href="#uni-selection">Who enters</a><a href="#e5">Jobs and AI</a></nav>
   <header>
     <p class="kick">Education working group · Updated 30 November 2026</p>
     <h1>From Year 8 (5e) to your first job: the numbers at every step</h1>
@@ -253,7 +263,30 @@ a:hover { color:var(--accent); text-decoration-color:var(--accent); }
     </div>
 
   </header>
-<div class="part"><p class="kick">Part one</p><h2>What AI is already changing for young people</h2></div>
+<div class="part"><p class="kick">Part one</p><h2>Where you start, what you choose, and who gets through</h2></div>
+<section class="card new" id="origin" aria-labelledby="h-or">
+  <h2 id="h-or">From family background to first job: the chain, step by step</h2>
+  <p>Where you start shapes which course you choose, whether you finish it, and which first job you aim for. Here we follow that chain step by step, using the latest official figures. Each step is a fact about groups of students, not a prediction for you.</p>
+  <ol class="chain"><li>Family background shapes the bac. In 2025, among children of managers and professionals who passed the bac, 77.6% took a general bac and 8.5% took a vocational one. For children of manual workers, the shares were 38.5% and 37.7% (DEPP). The bac matters most at university. 81% of new students with the top bac grade move up to year 2 in one year, against 26% with a pass grade. 54% of general bac holders move up in one year, against 14% of vocational bac holders.</li><li>The bac shapes the choice of course. Children of manual workers make up 20.3% of students in two-year BTS courses, against 6.4% in prep classes and 3.7% in engineering schools (2025-26). Grant holders, who come from the least well-off families, make up 39.6% of new students in two-year office management diplomas and 32.6% in accounting, against 11.6% in science prep classes. In university bachelor&#x27;s degrees, they are most common in foreign languages (32.4%), economics (28.8%) and computer science (28.3%), where target jobs are among the most exposed to AI, and least common in sport science (17.9%).</li><li>The course and family background shape success. In law, 61% of students with a parent in a very advantaged occupation move up to year 2 in one year, against 36% of those with a parent in a disadvantaged one. 56% get the licence in three or four years, against 31%.</li><li>Fewer stay on, and the first job is where AI bites. Children of clerical, service and manual workers make up 29.9% of licence students, 20.5% of master&#x27;s students and 14.0% of doctoral students (2025-26). Students who leave without a degree, or with a short one, compete for entry-level office and sales jobs. That is where hiring of young people has fallen most since 2022 (Part two).</li></ol>
+  <h3>Which bac, by family background</h3>
+  <div id="o-bac"></div>
+  <p class="src">Bac holders of the 2025 session by parent's occupation and type of bac. Source: DEPP, RERS 2026, fiche 8.03, table 4.</p>
+  <h3>Who chooses which bachelor's degree, and how exposed to AI its jobs are</h3>
+  <div id="o-choice-a"></div>
+  <details class="tv"><summary>By type of course</summary><div id="o-choice-c"></div></details>
+  <p class="src">Each circle is a university bachelor&#x27;s degree. Higher up means more grant holders admitted. Further right means the jobs it leads to are more exposed to AI. Within university degrees, the two go together loosely (rank correlation 0.48 across 12 degrees, not statistically significant). Two-year courses show a similar link (0.54 across 13 courses), and take more grant holders overall. Tick the box to add them. Grant holders: share of admitted new bac holders who held a needs-based grant at lycée, Parcoursup 2021 to 2025. Exposure: LIFT (HEC Paris).</p>
+  <h3>Out of 100 students starting a licence, by family background</h3>
+  <div id="o-succ-a"></div>
+  <p class="src">Very advantaged means the parent is a manager, a professional or a teacher. Disadvantaged means the parent is a manual worker or without a job. These are categories from the Ministry of Higher Education (SIES), based on the reference parent&#x27;s occupation. Year 2 figures track students who entered a licence in 2023. Licence figures track students who entered in 2020. Source: MESR-SIES, Note Flash 2025-29, national tables.</p>
+  <h3>Who is still there at master's and doctorate</h3>
+  <div id="o-levels"></div>
+  <p class="src">Share of French university students by parent&#x27;s occupation in 2025-26, where background is known. This compares different groups at each level, not the same students over time. The ministry does not publish how many students move from licence to master&#x27;s by background. Source: RERS 2026, fiche 7.15, table 3 (DEPP, SIES).</p>
+  <div class="caveat"><p>How to read this chain. Each step is a fact, not a cause. Background gaps partly reflect the bac track and grade. The ministry publishes those separately, not crossed with background, so we cannot say how much of the gap remains for students with the same bac. Each step also uses figures from different groups of students. And AI exposure describes the jobs a course leads to, not what will happen to its graduates. Still, the chain shows where help would make the most difference: before the bac, when choosing a course, and in the first year.</p></div>
+  <div class="helps"><p>What you can do with this. Check a course&#x27;s first-year figures before choosing it, not just its reputation. If no one at home can help you find a placement or explain how a course works, ask early. Speak to your form tutor, the school&#x27;s guidance psychologist, or Claire below. Work experience is unevenly shared because placements often come through parents&#x27; contacts. Courses with real placements or work-study from the first years help most. Universities like Waterloo in Canada, and French business schools, already place students from year one.</p></div>
+  <p class="src"><a href="variants.html">Other ways of drawing these two charts</a></p>
+</section>
+
+<div class="part"><p class="kick">Part two</p><h2>What AI is already changing for young people</h2></div>
 <section class="card new" id="ai-now" aria-labelledby="h-ai">
   <h2 id="h-ai">Hiring of young people is falling in the jobs most exposed to AI</h2>
   <div class="hero">
@@ -295,7 +328,7 @@ a:hover { color:var(--accent); text-decoration-color:var(--accent); }
   <div id="tutor-slot"></div>
   <p class="src">Voice by ElevenLabs. Speak to Claire only if you agree to the conversation being processed by ElevenLabs; do not give your name, address or school.</p>
 </section>
-<div class="part"><p class="kick">Part two</p><h2>Step by step, from Year 8 to your first job</h2></div>
+<div class="part"><p class="kick">Part three</p><h2>Step by step, from Year 8 to your first job</h2></div>
 
 
   <section class="card" id="e0" aria-labelledby="h0-">
@@ -1129,6 +1162,7 @@ renderList();
 </script>
 <script src="insights.js"></script>
 <script src="insights-en.js"></script>
+<script src="origin-en.js"></script>
 <script src="tutor-config.js"></script>
 <script src="tutor-en.js"></script>
 </body>
