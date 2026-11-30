@@ -7,7 +7,7 @@
   const AGENT = (window.BOUSSOLE_EN_TUTOR || {}).agentId || "";
   const WIDGET = "https://unpkg.com/@elevenlabs/convai-widget-embed@0.19.0/dist/index.js";
   const $ = (id) => document.getElementById(id);
-  const SECTIONS = { "ai-and-hiring": "ai-now", "courses-and-ai": "ai-courses", "step-1": "e0", "step-2": "e1", "map": "carte", "bac": "e2",
+  const SECTIONS = { "background-and-success": "origin", "ai-and-hiring": "ai-now", "courses-and-ai": "ai-courses", "step-1": "e0", "step-2": "e1", "map": "carte", "bac": "e2",
     "after-the-bac": "e3", "course-outcomes": "debouches", "first-year-success": "e4", "success-by-course": "uni-success", "who-enters": "uni-selection",
     "masters-or-work": "e45", "jobs-and-ai": "e5", "glossary": "words" };
 
