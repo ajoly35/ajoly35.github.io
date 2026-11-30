@@ -174,8 +174,28 @@
     });
     table(box, ["Parent's occupation", "Licence", "Master's", "Doctorate"], [["Managers and professionals"].concat(V.managers.map((v) => v + "%")), ["Clerical and service workers"].concat(V.clerks.map((v) => v + "%")), ["Manual workers"].concat(V.manual.map((v) => v + "%"))]);
   }
+
+  // ---------- Step 5: AI exposure of the course chosen, by family income ----------
+  function incomeExposure(box) {
+    const P = I.ses && I.ses.postbac; if (!P) return;
+    const rows = [["licence", "University bachelor's degrees"], ["short", "Two-year courses (BTS / BUT)"], ["all", "All post-bac courses"]];
+    box.innerHTML = `<div class="legend"><span><i style="background:${C.dis}"></i>Grant holders (lower household income)</span><span><i style="background:${C.adv}"></i>Students without a grant</span></div>`;
+    const W = 760, H = 270, m = { l: 40, r: 10, t: 24, b: 40 }, s = svg(W, H, "Share of new students in courses whose target jobs are in the most AI-exposed third, by grant status"); box.appendChild(s);
+    const gw = (W - m.l - m.r) / rows.length, bw = 64, Y = (v) => m.t + (80 - v) / 80 * (H - m.t - m.b);
+    for (let v = 0; v <= 80; v += 20) { el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: C.grid }, s); txt(s, m.l - 6, Y(v) + 4, v + "%", { "text-anchor": "end" }); }
+    rows.forEach(([k, lab], i) => { const cx = m.l + gw * i + gw / 2;
+      [[P[k].grant, C.dis, -1, "Grant holders"], [P[k].nongrant, C.adv, 1, "Without a grant"]].forEach(([g, c, sgn, who]) => { const v = g.share_top_third, x = cx + sgn * (bw / 2 + 3) - bw / 2;
+        const b = el("rect", { x, y: Y(v), width: bw, height: Y(0) - Y(v), fill: c, rx: 3 }, s); txt(s, x + bw / 2, Y(v) - 6, v.toFixed(0) + "%", { "text-anchor": "middle", fill: C.ink, "font-weight": 700 });
+        hover(b, () => `<b>${esc(lab)}</b><div>${who}: <b>${v}%</b> in courses whose target jobs are in the most AI-exposed third</div><div>Average exposure centile: ${g.mean_centile}</div><div class="mut">${num(g.n)} new bac holders admitted, 2021-2025</div>`); });
+      txt(s, cx, H - 16, lab, { "text-anchor": "middle", fill: C.ink, "font-size": 12.5 }); });
+    table(box, ["Courses", "Grant holders: share in most exposed third", "Without a grant", "Mean centile, grant", "Mean centile, without"], rows.map(([k, l]) => [l, P[k].grant.share_top_third + "%", P[k].nongrant.share_top_third + "%", P[k].grant.mean_centile, P[k].nongrant.mean_centile]));
+  }
+  function vocIps(box) {
+    const V = I.ses && I.ses.vocational_by_ips; if (!V) return;
+    box.innerHTML = `<table class="pt"><thead><tr><th>Vocational lycées, by social position index (IPS)</th><th>IPS</th><th>Final-year pupils</th><th>In specialities leading to the most AI-exposed third of jobs</th><th>In industries most exposed to Chinese imports</th></tr></thead><tbody>${V.map((r) => `<tr><td>${esc(r.quarter)}</td><td>${r.ips_range[0]} to ${r.ips_range[1]}</td><td>${num(r.pupils)}</td><td><b>${r.share_top_third}%</b></td><td>${r.share_china}%</td></tr>`).join("")}</tbody></table>`;
+  }
   function init() {
-    [["o-choice-a", (b) => choiceA(b, false)], ["o-choice-b", choiceB], ["o-choice-c", choiceC], ["o-succ-a", succA], ["o-succ-b", succB], ["o-succ-c", succC], ["o-bac", bacChart], ["o-income-pipe", incomePipe], ["o-monmaster", monMaster], ["o-levels", levelsChart]].forEach(([id, f]) => { const b = $(id); if (b) f(b); });
+    [["o-choice-a", (b) => choiceA(b, false)], ["o-choice-b", choiceB], ["o-choice-c", choiceC], ["o-succ-a", succA], ["o-succ-b", succB], ["o-succ-c", succC], ["o-bac", bacChart], ["o-inc-expo", incomeExposure], ["o-voc-ips", vocIps], ["o-income-pipe", incomePipe], ["o-monmaster", monMaster], ["o-levels", levelsChart]].forEach(([id, f]) => { const b = $(id); if (b) f(b); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
