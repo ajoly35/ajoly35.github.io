@@ -1,12 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boussole des formations (English translation)</title>
 <meta name="description" content="From Year 8 (5e) to your first job, step by step, with the real figures: guidance, baccalaureate, courses, success rates, employment and AI.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
 :root {
   --bg: #f3f5fa; --card: #ffffff; --ink: #171f36; --ink-2: #49536f; --ink-3: #78819c; --rule: #dce1ec;
@@ -148,12 +146,97 @@ details ul { padding-left: 20px; margin: 6px 0; }
 .dcard .src { font-size: 12.5px; }
 .lvl { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #fff; }
 .lvl.f { background: var(--a); } .lvl.e { background: var(--c); } .lvl.n, .lvl.t { background: var(--d); } .lvl.fam, .lvl.x { background: var(--ink-3); }
+
+/* ---- programmes-2027 look (30/11/2026) ---- */
+:root, :root[data-theme] {
+  --bg:#F6F4EE; --card:#FFFFFF; --ink:#1B1D22; --ink-2:#444850; --ink-3:#74767C; --rule:rgba(27,29,34,.14);
+  --accent:#1F3F8F; --accent-ink:#FFFFFF; --accent-soft:rgba(31,63,143,.08); --tile:rgba(27,29,34,.035);
+  --display:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --body:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --serif:var(--display);
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace; color-scheme:light; }
+body { background:var(--bg); font:16.5px/1.6 var(--body); -webkit-font-smoothing:antialiased; padding:0 clamp(14px,4vw,32px) 64px; }
+.wrap { max-width:880px; gap:22px; }
+h1,h2,h3 { font-family:var(--display); font-weight:500; letter-spacing:-.008em; }
+h1 { font-size:clamp(2rem,4.6vw,3rem); line-height:1.06; font-weight:500; }
+h2 { font-size:1.5rem; font-weight:500; line-height:1.2; }
+h3 { font-size:1.1rem; font-weight:600; }
+.tag, .kick { font:500 .7rem/1.5 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink-3); }
+.lead { font-size:1.12rem; color:var(--ink-2); max-width:42em; }
+a { color:inherit; text-decoration:underline; text-decoration-thickness:1px; text-decoration-color:rgba(31,63,143,.45); text-underline-offset:.2em; }
+a:hover { color:var(--accent); text-decoration-color:var(--accent); }
+.card { background:#fff; border:1px solid #E3E3DE; border-left:5px solid #C9CBC6; border-radius:8px; padding:20px 22px; }
+.card.new { border-left-color:#C2423A; }
+.card.guide { border-left-color:var(--accent); }
+.step-n { font:500 .78rem/1 var(--mono); color:var(--accent); border:1px solid var(--accent); border-radius:20px; padding:4px 9px; letter-spacing:.04em; align-self:center; }
+.chip { border-radius:20px; font-size:14px; padding:6px 13px; background:#fff; }
+.chip[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+.chip.big { font-size:15px; font-weight:600; }
+.fam { border-radius:8px; border-left:5px solid #C9CBC6; }
+.fam:hover, .fam[aria-expanded="true"] { border-color:#E3E3DE; border-left-color:var(--accent); }
+.tile { border-radius:6px; }
+.flash { outline:3px solid var(--accent); outline-offset:3px; transition:outline .3s; }
+/* top navigation, as on programmes-2027 */
+.top { display:flex; justify-content:space-between; align-items:baseline; padding:1.2rem 0 .5rem; flex-wrap:wrap; gap:.4rem 1rem; }
+.brand { font:500 1.05rem/1.2 var(--display); text-decoration:none; }
+.top .tag a { text-decoration:none; }
+.pnav { display:flex; flex-wrap:wrap; gap:.35rem 1.6rem; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:.6rem 0; position:sticky; top:0; background:var(--bg); z-index:5; }
+.pnav a { font:400 .72rem/1.6 var(--mono); letter-spacing:.05em; text-transform:uppercase; text-decoration:none; color:var(--ink-2); }
+.pnav a:hover { color:var(--accent); }
+.part { margin:1.2rem 0 -.4rem; }
+.part h2 { font-size:clamp(1.6rem,3.4vw,2.1rem); }
+/* new sections */
+.hero { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+.hero div { border-top:2px solid var(--ink); padding-top:8px; }
+.hero b { font:500 2rem/1.1 var(--display); display:block; font-variant-numeric:tabular-nums; }
+.hero div.hi { border-top-color:#C2423A; }
+.hero span { font-size:.86rem; color:var(--ink-2); }
+.src { font-size:.8rem; color:var(--ink-3); }
+.ch { display:block; overflow:visible; font-family:var(--body); }
+.ch text { font-variant-numeric:tabular-nums; }
+.ctl { display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:.9rem; color:var(--ink-2); }
+.legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.84rem; color:var(--ink-2); margin:2px 0 6px; }
+.legend i, .tip i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px 26px; }
+.hb h4 { margin:0 0 6px; font:600 .9rem var(--body); }
+.hbr { display:grid; grid-template-columns:130px 1fr 44px; align-items:center; gap:8px; font-size:.86rem; padding:3px 0; }
+.hbr.wide { grid-template-columns:minmax(150px,240px) 1fr 44px; }
+.hbr b { font-variant-numeric:tabular-nums; text-align:right; }
+.hbt { position:relative; height:14px; }
+.hbt .zero { position:absolute; left:50%; top:-3px; bottom:-3px; border-left:1px solid rgba(27,29,34,.35); }
+.hbt i { position:absolute; top:0; height:14px; border-radius:0 4px 4px 0; }
+.hbt i.neg { right:50%; border-radius:4px 0 0 4px; }
+.hbt i.pos { left:50%; }
+.hbt.one i { left:0; border-radius:0 4px 4px 0; }
+.ag { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.agb { display:flex; gap:6px; height:150px; align-items:flex-start; justify-content:center; border-top:1px solid rgba(27,29,34,.35); }
+.agbar { width:34%; height:100%; display:flex; flex-direction:column; align-items:center; font-size:.78rem; font-variant-numeric:tabular-nums; }
+.agbar i { width:100%; border-radius:0 0 4px 4px; display:block; }
+.agbar span { margin-top:3px; }
+.agl { text-align:center; font-size:.84rem; color:var(--ink-2); margin-top:4px; }
+.pt { width:100%; border-collapse:collapse; font-size:.86rem; font-variant-numeric:tabular-nums; }
+.pt th, .pt td { padding:5px 8px; border-bottom:1px solid #EEEEEA; text-align:right; }
+.pt th:first-child, .pt td:first-child { text-align:left; }
+.pt th { font-weight:600; color:var(--ink-2); font-size:.8rem; vertical-align:bottom; }
+.pt tr.tot td { font-weight:700; border-top:1px solid var(--rule); }
+.tblw { overflow-x:auto; }
+.tv summary { font:400 .74rem var(--mono); letter-spacing:.04em; text-transform:uppercase; color:var(--ink-3); cursor:pointer; }
+.tvw { max-height:320px; overflow:auto; margin-top:6px; }
+.tvw table { width:100%; border-collapse:collapse; font-size:.8rem; }
+.tvw td, .tvw th { border-bottom:1px solid #EEEEEA; padding:3px 6px; text-align:left; }
+.tip { position:fixed; z-index:50; max-width:300px; background:#fff; border:1px solid #E3E3DE; border-radius:6px; box-shadow:0 6px 20px rgba(0,0,0,.12); padding:8px 10px; font:13px/1.45 var(--body); color:var(--ink); pointer-events:none; }
+.tip .mut { color:var(--ink-3); font-size:12px; }
+.guide-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; }
+.guide-form label { font-size:.8rem; color:var(--ink-2); display:grid; gap:3px; }
+.guide-form input, .guide-form select { font:inherit; font-size:.95rem; padding:6px 8px; border:1px solid #D8D8D2; border-radius:6px; background:#fff; }
+.foot { font-size:.82rem; color:var(--ink-3); border-top:1px solid var(--rule); padding-top:12px; }
 </style>
 </head>
 <body>
 <div class="wrap">
+<div class="top"><a class="brand" href="../">Adrien Joly</a><span class="tag">The Compass of courses · <a href="https://politiques-educatives.github.io/boussole/">Version française</a></span></div>
+<nav class="pnav" aria-label="Sections"><a href="#ai-now">AI and hiring</a><a href="#ai-courses">Courses and AI</a><a href="#guide">Voice guide</a><a href="#e0">Steps 1 to 5</a><a href="#uni-success">Success by course</a><a href="#uni-selection">Who enters</a><a href="#e5">Jobs and AI</a></nav>
   <header>
-    <div class="tag">boussole-prototype · Education working group (GT Éducation) · November 2026</div>
+    <p class="kick">Education working group · Updated 30 November 2026</p>
     <h1>From Year 8 (5e) to your first job: the numbers at every step</h1>
     <p class="small" id="en-notice">This is an English translation of the Boussole des formations (French original: <a href="https://politiques-educatives.github.io/boussole/">https://politiques-educatives.github.io/boussole/</a>). Course, occupation and school names come from French official data and are shown in French. <a href="https://politiques-educatives.github.io/boussole/">Version française</a></p>
     <p class="lead">At every step, you see what pupils really do, how many succeed, what they earn afterwards, and what an artificial intelligence can already do of their work. Choose your route, then your baccalaureate (bac): what follows adapts to your choices.</p>
@@ -170,6 +253,50 @@ details ul { padding-left: 20px; margin: 6px 0; }
     </div>
 
   </header>
+<div class="part"><p class="kick">Part one</p><h2>What AI is already changing for young people</h2></div>
+<section class="card new" id="ai-now" aria-labelledby="h-ai">
+  <h2 id="h-ai">Hiring of young people is falling in the jobs most exposed to AI</h2>
+  <div class="hero">
+    <div class="hi"><b>−30%</b><span>permanent hires of 21 to 29 year olds, most exposed fifth of jobs, March 2026 against November 2022</span></div>
+    <div><b>−8%</b><span>the same, least exposed fifth</span></div>
+    <div><b>21.0%</b><span>unemployment of 15 to 24 year olds, Q3 2026 (19.3% a year earlier)</span></div>
+  </div>
+  <p>French firms have slowed down hiring without mass lay-offs. This slowdown hits the jobs where AI can do the most tasks. Between November 2022 and March 2026, permanent-contract (CDI) hires of 21 to 29 year olds fell 30% in the fifth of jobs most exposed to AI, compared with 8% in the least exposed fifth (LIFT, HEC Paris). Before 2022, the two groups moved together. Unemployment for 15 to 24 year olds reached 21.0% in the third quarter of 2026, up from 19.3% a year earlier (Insee).</p>
+  <div class="ctl"><label><input type="checkbox" id="lift-all"> Show all five fifths</label></div>
+  <div class="legend"><span><i style="background:#2F5DB8"></i>Least exposed fifth</span><span><i style="background:#C2423A"></i>Most exposed fifth</span><span><i style="background:#B9B7B0"></i>Middle fifths</span></div>
+  <div id="ch-lift-line"></div><div id="tv-lift-line"></div>
+  <div class="src">Each line shows one fifth of private-sector employees, ranked by how much of their job&#x27;s tasks AI could do. It shows the smoothed trend and the change since November 2022. The dashed line marks the launch of ChatGPT. These figures are descriptive: the data do not prove that AI caused the fall.</div>
+  <div class="two"><div><h3>By fifth of exposure, 21 to 29 year olds</h3><div id="ch-lift-fifths"></div><p class="src">Fixed-term hires (CDD) rose 7% in the least exposed fifth and fell 14% in the most exposed. Firms are not swapping permanent posts for short contracts. They are simply hiring less in exposed jobs altogether.</p></div>
+  <div><h3>By age, March 2026</h3><div id="ch-lift-age"></div><p class="src">The fall is as big for 30 to 49 year olds as it is for 21 to 29 year olds, and smaller after 50. What is falling is hiring into exposed jobs. Young people are hit hardest because they rely on hiring to get a first job, whereas older workers already have one.</p></div></div>
+  <h3>What AI could do, and what people already use it for</h3>
+  <div id="ch-lift-scatter"></div><div id="tv-lift-scatter"></div>
+  <p class="src">Exposure measures what AI could do in a job&#x27;s tasks. Observed use measures what people already ask Gemini to do. The two go together: accounts clerks and secretaries score high on both, while care assistants and bricklayers score low on both. Circle size shows the number of employees.</p>
+  <h3>Who works in these jobs</h3>
+  <div class="tblw" id="tb-lift-profile"></div>
+  <p class="src">The most exposed fifth is younger and has more women than the least exposed. These are office, sales and service jobs where many young people, and many young women, start out.</p>
+  <p class="src">Source: LIFT (HEC Paris), tracker of occupations exposed to generative AI, delivery of 24 November 2026, data to March 2026, CC BY 4.0, <a href="https://heclift.github.io/website/data/ai-trackers/metiers-exposes/">heclift.github.io</a>; private-sector employees ranked into fifths by their occupation's exposure index. Unemployment: Insee. Descriptive, not a forecast; the cause is not established (Banque de France, 2026). In the United States, where adoption is faster, employment of 22 to 25 year olds is already falling in the most exposed occupations (Brynjolfsson, Chandar and Chen, 2025).</p>
+</section>
+<section class="card new" id="ai-courses" aria-labelledby="h-aic">
+  <h2 id="h-aic">Which courses lead to these jobs?</h2>
+  <p>For each course, the Boussole lists the jobs it leads to and checks the LIFT tracker for those jobs. For university computer science, permanent hires of 21 to 29 year olds in the target jobs fell 39%. For nursing, they fell 3%. This describes the jobs today, not what will happen to the course&#x27;s graduates.</p>
+  <div class="chips" id="courses-chips"></div>
+  <div id="ch-courses"></div><div id="tv-courses"></div>
+  <p class="src">Change in permanent hires of 21 to 29 year olds, March 2026 against November 2022, in the occupations each course leads to, weighted by employees. Source: LIFT (HEC Paris); course-to-occupation links: Boussole des formations, GT Éducation.</p>
+</section>
+<section class="card guide" id="guide" aria-labelledby="h-guide">
+  <h2 id="h-guide">Talk it through with Claire, the voice guide</h2>
+  <p>Claire is a voice guide. Tell her your school year, what you enjoy and roughly where you live. She will ask a few questions, open the course cards on this page, find real Parcoursup courses near you and explain what the numbers mean. She is a prototype and can make mistakes, so she does not replace your form tutor or the school&#x27;s guidance psychologist.</p>
+  <div class="guide-form">
+    <label>I am<select id="t-prof"><option value="pupil">a pupil</option><option value="parent">a parent</option><option value="teacher">a teacher</option></select></label>
+    <label>School year<select id="t-year"><option value="unknown">Choose</option><option>Year 7 (6e)</option><option>Year 8 (5e)</option><option>Year 9 (4e)</option><option>Year 10 (3e)</option><option>Year 11 (seconde)</option><option>Year 12 (première)</option><option>Year 13 (terminale)</option><option>After the bac</option></select></label>
+    <label>What I enjoy<input id="t-int" placeholder="maths, drawing, helping people"></label>
+    <label>Town or département<input id="t-place" placeholder="Lyon"></label>
+  </div>
+  <div id="tutor-slot"></div>
+  <p class="src">Voice by ElevenLabs. Speak to Claire only if you agree to the conversation being processed by ElevenLabs; do not give your name, address or school.</p>
+</section>
+<div class="part"><p class="kick">Part two</p><h2>Step by step, from Year 8 to your first job</h2></div>
+
 
   <section class="card" id="e0" aria-labelledby="h0-">
     <div class="step-h"><span class="step-n">1</span><h2 id="h0-">From Year 8 to Year 10 (5e to 3e): explore before you choose</h2></div>
@@ -305,7 +432,29 @@ details ul { padding-left: 20px; margin: 6px 0; }
     <p class="golink"><a href="#debouches" data-go="psup">See employment after each licence, BUT or BTS, institution by institution</a></p>
   </section>
 
-  <section class="card" id="e45" aria-labelledby="h45-">
+  
+<section class="card new" id="uni-success" aria-labelledby="h-us">
+  <h2 id="h-us">Course by course: who moves up, who finishes, and what AI changes in the target jobs</h2>
+  <p>Before looking at AI, there is a simpler question: will you finish the course? Each row shows the share of new bac holders who pass into year 2 on their first try (open circle) and the share who get the degree (filled circle). On the right, you see the AI exposure of the course&#x27;s target jobs out of 100, and the change in permanent hires of 21 to 29 year olds in those jobs. In university computer science, 43% pass into year 2 in one year and 35% get the licence, while hires in the target jobs fell 39%.</p>
+  <div class="ctl" id="succ-sort">Sort by <button type="button" class="chip" data-s="dip">degree</button><button type="button" class="chip" data-s="l2">year 2</button><button type="button" class="chip" data-s="expo">AI exposure</button></div>
+  <div class="legend"><span><i style="background:#fff;border:2px solid #2F5DB8;box-sizing:border-box"></i>Move up to year 2 in one year</span><span><i style="background:#2F5DB8"></i>Degree in 3 or 4 years (DUT: diploma)</span><span>Right: exposure of target jobs /100 · change in permanent hires, 21-29</span></div>
+  <div id="ch-success"></div><div id="tv-success"></div>
+  <h3>The latest national figures, by broad discipline</h3>
+  <p class="src">These are the latest course-by-course figures published as open data (licence: students entering in 2012 and 2014; DUT: 2013 and 2014). Below are the ministry&#x27;s latest national figures by broad subject, for students entering a licence in 2023 (year 2) and 2020 (degree). Your bac grade matters more than the subject. In law, 15% of pass-grade bac holders get the licence in three or four years, compared with 81% of those with a very good grade.</p>
+  <div class="tblw" id="tb-nat"></div>
+  <p class="src">Sources: MESR-SIES, open data « Parcours et réussite des bacheliers en licence » and « en DUT »; SIES, Note Flash 2025-29; LIFT (HEC Paris). Courses are grouped into the Boussole's families.</p>
+</section>
+<section class="card new" id="uni-selection" aria-labelledby="h-sel">
+  <h2 id="h-sel">Who enters which course? Background of admitted students, 2021 to 2025</h2>
+  <p>Who gets into each course? For every course, Parcoursup publishes the background of the students it admits. From 2021 to 2025, 23.5% of admitted new bac holders had a needs-based grant (bourse). In two-year office management diplomas, which lead to some of the jobs most exposed to AI, 39.6% had a grant, and 81.6% came from a vocational or technological bac. In science preparatory classes, 11.6% had a grant and 39.8% held the top bac grade.</p>
+  <div class="chips" id="sel-chips"></div>
+  <div class="legend" id="sel-legend"></div>
+  <div id="ch-selection"></div><div id="tv-selection"></div>
+  <p>Across all courses, the link between AI exposure and the share of grant holders is weak (rank correlation 0.22). The clear pattern is in short courses. The most exposed two-year diplomas in office work, accounting, banking and sales take in more grant holders and more vocational bac holders than average. Prep classes and engineering schools are also exposed, but take in very few. Grant holders are more often in exposed courses that offer the fewest ways around the entry-level tasks AI does well. Because the share of grant holders fell across all courses in 2025 (from 24.0% to 20.4%), you should compare courses within the same year rather than between 2024 and 2025.</p>
+  <div class="tblw" id="tb-sel-trend"></div>
+  <p class="src">Source: Parcoursup open data, sessions 2021 to 2025 (admitted students by course), Ministry of Higher Education, Licence Ouverte; courses grouped into Boussole families with the Boussole's rules; families with at least 5,000 new bac holders admitted over the five years. Grant holders, bac type and grade are among admitted new bac holders; women among all admitted. Exposure: LIFT (HEC Paris). Descriptive.</p>
+</section>
+<section class="card" id="e45" aria-labelledby="h45-">
     <div class="step-h"><span class="step-n">6</span><h2 id="h45-">After the licence: continue to a master's or start work?</h2></div>
     <p>Today, almost all graduates of a general licence continue their studies, and those who stop find a job less often than after a master's. But a vocational licence (licence professionnelle) or a master's taken as a work-study apprenticeship (alternance) does as well as the average master's, or better.</p>
     <div class="tiles" id="mtiles"></div>
@@ -341,7 +490,7 @@ details ul { padding-left: 20px; margin: 6px 0; }
     <p class="small">Maths and human contact at the same time (Deming, 2017); an occupation made of several tasks, decisions and responsibilities rather than of an isolated task (Garicano, 2026); a broad education that teaches you how to learn (Deming, 2025).</p>
   </section>
 
-  <section class="card" aria-labelledby="h-words">
+  <section class="card" id="words" aria-labelledby="h-words">
     <h2 id="h-words">Words to know</h2>
     <div class="words">
       <div><b>The bac</b>: the end-of-lycée exam, at 18. General (specialisms of your choice), technological (series: STMG, STI2D, ST2S…) or vocational (an occupation).</div>
@@ -371,6 +520,7 @@ details ul { padding-left: 20px; margin: 6px 0; }
     <p>Limits: that AI "can do" a task does not mean the occupation will disappear. In Denmark, no effect on wages can yet be seen. The number of years after the bac is indicative.</p>
     <p class="src">Sources: Hosseini, S. M. and G. Lichtinger (2026), "Generative AI and Occupational Entry Barriers: The Labor Supply Channel of Technological Change", Harvard University, <a href="https://papers.ssrn.com/abstract=6059674">SSRN 6059674</a>, data <a href="https://github.com/s-mahdihosseini/GenAI_Expertise">GenAI_Expertise</a>; Palladino et al. (2026), <a href="https://heclift.github.io/website/files/papers/LIFT_WP_2026-02.pdf">LIFT WP 2026-02</a>; Deming (2017), <a href="https://scholar.harvard.edu/sites/scholar.harvard.edu/files/ddeming/files/deming_socialskills_qje.pdf">The Growing Importance of Social Skills</a>; Deming (2025), <a href="https://forklightning.substack.com/p/shorting-the-ai-jobs-apocalypse">Shorting the AI jobs apocalypse</a>; Garicano, Li and Wu (2026), Messy Jobs; DEPP, notes 25.59, 26.05, 26.06, 26.33 and <a href="https://www.education.gouv.fr/sites/default/files/2025-09/rers2025-chapitre-8-version-corrig-e-le-25-septembre-2025-441735.pdf">RERS 2025, chapter 8</a>; SIES, <a href="https://www.enseignementsup-recherche.gouv.fr/sites/default/files/2025-11/nf-sies-2025-29-38293.pdf">Note Flash 2025-29</a>; MESR, <a href="https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-insersup">InserSup</a>, <a href="https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-parcoursup">Parcoursup 2025</a> and <a href="https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-parcoursup-enseignements-de-specialite-bacheliers-generaux-2">specialisms</a>; DEPP, <a href="https://data.education.gouv.fr/explore/dataset/fr-en-inserjeunes-lycee_pro">InserJeunes</a>. <a href="https://politiques-educatives.github.io/boussole/v1/">Previous version of the compass</a>.</p>
   </details>
+<p class="foot">Boussole des formations, GT Éducation, November 2026. Data and method: <a href="https://politiques-educatives.github.io/boussole/">French version</a>. New sections built on 30 November 2026 from the LIFT tracker (HEC Paris, CC BY 4.0), Parcoursup 2021 to 2025 and MESR-SIES open data.</p>
 </div>
 <script src="https://politiques-educatives.github.io/boussole/data.js"></script>
 <script src="https://politiques-educatives.github.io/boussole/projections.js"></script>
@@ -977,5 +1127,9 @@ renderList();
   });
 })();
 </script>
+<script src="insights.js"></script>
+<script src="insights-en.js"></script>
+<script src="tutor-config.js"></script>
+<script src="tutor-en.js"></script>
 </body>
 </html>
