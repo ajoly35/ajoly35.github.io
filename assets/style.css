@@ -208,3 +208,11 @@ figure.talk figcaption {
   line-height: 1.4;
 }
 .entry > figure.talk img { aspect-ratio: auto; }
+
+/* Préparer l'avenir: members grid (30/11/2026) */
+ul.members { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.1rem 1.4rem; }
+ul.members li.member { display: grid; grid-template-columns: 64px 1fr; gap: 0.8rem; align-items: start; }
+ul.members li.member img, ul.members .ph-none { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; display: flex; align-items: center; justify-content: center; background: #e9e7e1; font-weight: 600; color: #555; }
+ul.members h3 { margin: 0; font-size: 1rem; }
+ul.members p { margin: 0.15rem 0 0; font-size: 0.88rem; line-height: 1.4; }
+ul.members p.spec { color: #6b6b6b; font-size: 0.8rem; }
