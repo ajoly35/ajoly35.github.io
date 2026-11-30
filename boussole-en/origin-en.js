@@ -72,19 +72,25 @@
   const O = I.origin, MA = I.masters || null; // MA: {disc_en: {very_adv: x, disadv: y, all: z, label: ""}} if found
   const STAGES = [["l2", "Move up to year 2 in one year", "entered 2023"], ["lic34", "Licence in 3 or 4 years", "entered 2020"]];
   function stagesFor(o) { const st = STAGES.map(([k, l, c]) => [l, c, o.very_adv[k], o.disadv[k]]); if (MA && MA[o.disc]) st.push([MA.label || "Go on to a master's", MA.cohort || "", MA[o.disc].very_adv, MA[o.disc].disadv]); return st; }
-  let dSel = -1;
+  let dSel = -1, meas = "income";
+  const MEAS = { income: { a: "nonbcs", d: "bcs", la: "Students without a grant", ld: "Grant holders (household income below the grant threshold)", ta: "without a grant", td: "grant holders" },
+                 occ: { a: "very_adv", d: "disadv", la: "Parent in a very advantaged occupation (managers, professionals, teachers)", ld: "Parent in a disadvantaged occupation (manual workers, no job)", ta: "very advantaged", td: "disadvantaged" } };
   function succA(box) {
-    const all = { disc: "All disciplines", expo: null, very_adv: I.origin_all.very_adv, disadv: I.origin_all.disadv };
+    const M = MEAS[meas];
+    const all = meas === "income" ? { disc: "All disciplines", nonbcs: I.income_all.nonbcs, bcs: I.income_all.bcs } : { disc: "All disciplines", very_adv: I.origin_all.very_adv, disadv: I.origin_all.disadv };
     const o = dSel < 0 ? all : O[dSel];
-    box.innerHTML = `<div class="chips">${[["All disciplines", -1]].concat(O.map((x, i) => [x.disc, i])).map(([n, i]) => `<button type="button" class="chip" aria-pressed="${i === dSel}" data-i="${i}">${esc(n)}</button>`).join("")}</div>
-      <div class="legend"><span><i style="background:${C.adv}"></i>Parent in a very advantaged occupation (managers, professionals, teachers)</span><span><i style="background:${C.dis}"></i>Parent in a disadvantaged occupation (manual workers, no job)</span></div>`;
-    box.querySelectorAll("button").forEach((b) => b.onclick = () => { dSel = +b.dataset.i; succA(box); });
-    const st = stagesFor(o), W = 760, H = 300, m = { l: 40, r: 10, t: 24, b: 54 }, s = svg(W, H, "Out of 100 students starting a licence, by social origin"); box.appendChild(s);
+    box.innerHTML = `<div class="ctl">Measure of background: <button type="button" class="chip" data-m="income" aria-pressed="${meas === "income"}">Household income (grant status)</button><button type="button" class="chip" data-m="occ" aria-pressed="${meas === "occ"}">Parent's occupation</button></div>
+      <div class="chips">${[["All disciplines", -1]].concat(O.map((x, i) => [x.disc, i])).map(([n, i]) => `<button type="button" class="chip" aria-pressed="${i === dSel}" data-i="${i}">${esc(n)}</button>`).join("")}</div>
+      <div class="legend"><span><i style="background:${C.adv}"></i>${M.la}</span><span><i style="background:${C.dis}"></i>${M.ld}</span></div>`;
+    box.querySelectorAll("[data-i]").forEach((b) => b.onclick = () => { dSel = +b.dataset.i; succA(box); });
+    box.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { meas = b.dataset.m; succA(box); });
+    const st = STAGES.map(([k, l, c]) => [l, c, o[M.a][k], o[M.d][k]]);
+    const W = 760, H = 300, m = { l: 40, r: 10, t: 24, b: 54 }, s = svg(W, H, "Out of 100 students starting a licence, by background"); box.appendChild(s);
     const gw = (W - m.l - m.r) / st.length, bw = Math.min(70, gw / 3.2), Y = (v) => m.t + (100 - v) / 100 * (H - m.t - m.b);
     for (let v = 0; v <= 100; v += 25) { el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: C.grid }, s); txt(s, m.l - 6, Y(v) + 4, v, { "text-anchor": "end" }); }
     st.forEach(([lab, coh, a, d], i) => {
       const cx = m.l + gw * i + gw / 2;
-      [[a, C.adv, -1, "very advantaged"], [d, C.dis, 1, "disadvantaged"]].forEach(([v, c, sgn, who]) => {
+      [[a, C.adv, -1, M.ta], [d, C.dis, 1, M.td]].forEach(([v, c, sgn, who]) => {
         const x = cx + sgn * (bw / 2 + 3) - bw / 2; const b = el("rect", { x, y: Y(v), width: bw, height: Y(0) - Y(v), fill: c, rx: 3 }, s);
         txt(s, x + bw / 2, Y(v) - 6, Math.round(v), { "text-anchor": "middle", fill: C.ink, "font-weight": 700, "font-size": 13 });
         hover(b, () => `<b>${esc(lab)}</b><div class="mut">${esc(o.disc)} · ${esc(coh)}</div><div>${who}: <b>${v}</b> out of 100</div>`);
@@ -92,7 +98,29 @@
       txt(s, cx, H - m.b + 20, lab, { "text-anchor": "middle", fill: C.ink, "font-size": 12.5 }); txt(s, cx, H - m.b + 36, coh, { "text-anchor": "middle", "font-size": 11 });
       txt(s, cx, H - m.b + 50, `gap: ${Math.round(a - d)} points`, { "text-anchor": "middle", "font-size": 11, fill: C.ink2 });
     });
-    table(box, ["Stage", "Cohort", "Very advantaged", "Disadvantaged"], st.map(([l, c, a, d]) => [l, c, a, d]));
+    table(box, ["Stage", "Cohort", M.ta, M.td], st.map(([l, c, a, d]) => [l, c, a, d]));
+  }
+  // ---------- Income pipeline: grant holders among first-year students vs master's graduates ----------
+  function incomePipe(box) {
+    const rows = O.filter((o) => o.bcs_share_master_grads != null).concat([{ disc: "All disciplines", bcs_share_l1: I.income_all.share_l1, bcs_share_master_grads: I.income_all.share_master_grads, all: 1 }]);
+    const W = 760, rowH = 34, m = { l: 230, r: 60, t: 28, b: 30 }, H = m.t + m.b + rows.length * rowH, s = svg(W, H, "Grant holders among first-year licence students and among master's graduates"); 
+    box.innerHTML = `<div class="legend"><span><i style="background:#8E9097"></i>Share of grant holders among first-year licence students (entered 2023)</span><span><i style="background:${C.dis}"></i>Share among master's graduates (2020)</span></div>`; box.appendChild(s);
+    const X = (v) => m.l + (v - 15) / 45 * (W - m.l - m.r);
+    for (let v = 20; v <= 60; v += 10) { el("line", { x1: X(v), x2: X(v), y1: m.t - 6, y2: H - m.b, stroke: C.grid }, s); txt(s, X(v), H - 10, v + "%", { "text-anchor": "middle" }); }
+    rows.forEach((o, i) => {
+      const y = m.t + i * rowH + rowH / 2, a = o.bcs_share_l1, b = o.bcs_share_master_grads;
+      txt(s, m.l - 10, y + 4, o.disc, { "text-anchor": "end", fill: C.ink, "font-size": 12.5, "font-weight": o.all ? 700 : 400 });
+      el("line", { x1: X(b), x2: X(a), y1: y, y2: y, stroke: "rgba(27,29,34,.3)", "stroke-width": 2 }, s);
+      el("circle", { cx: X(a), cy: y, r: 6.5, fill: "#8E9097", stroke: C.surf, "stroke-width": 1.5 }, s); el("circle", { cx: X(b), cy: y, r: 6.5, fill: C.dis, stroke: C.surf, "stroke-width": 1.5 }, s);
+      txt(s, X(a) + 10, y + 4, a.toFixed(0) + "%", { fill: C.ink, "font-size": 11.5 }); txt(s, X(b) - 10, y + 4, b.toFixed(0) + "%", { fill: C.ink, "font-size": 11.5, "text-anchor": "end" });
+      const hit = el("rect", { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: "transparent" }, s);
+      hover(hit, () => `<b>${esc(o.disc)}</b><div>Grant holders among first-year students: <b>${a}%</b></div><div>Among master's graduates: <b>${b}%</b></div>`);
+    });
+    table(box, ["Discipline", "First-year licence students (2023)", "Master's graduates (2020)"], rows.map((o) => [o.disc, o.bcs_share_l1 + "%", o.bcs_share_master_grads + "%"]));
+  }
+  function monMaster(box) {
+    const R = I.monmaster; if (!R) return;
+    box.innerHTML = `<table class="pt"><thead><tr><th>Master's discipline</th><th>Places</th><th>Candidates</th><th>Candidates per place</th><th>Accepted an offer</th></tr></thead><tbody>${R.map((r) => `<tr><td>${esc(r.disc)}</td><td>${num(r.places)}</td><td>${num(r.candidates)}</td><td><b>${(r.candidates / r.places).toFixed(1)}</b></td><td>${num(r.accepted)}</td></tr>`).join("")}</tbody></table>`;
   }
   function succB(box) {
     box.innerHTML = `<div class="legend"><span><i style="background:${C.adv}"></i>Very advantaged</span><span><i style="background:${C.dis}"></i>Disadvantaged</span><span>Right: AI exposure of target jobs</span></div>`;
@@ -147,7 +175,7 @@
     table(box, ["Parent's occupation", "Licence", "Master's", "Doctorate"], [["Managers and professionals"].concat(V.managers.map((v) => v + "%")), ["Clerical and service workers"].concat(V.clerks.map((v) => v + "%")), ["Manual workers"].concat(V.manual.map((v) => v + "%"))]);
   }
   function init() {
-    [["o-choice-a", (b) => choiceA(b, false)], ["o-choice-b", choiceB], ["o-choice-c", choiceC], ["o-succ-a", succA], ["o-succ-b", succB], ["o-succ-c", succC], ["o-bac", bacChart], ["o-levels", levelsChart]].forEach(([id, f]) => { const b = $(id); if (b) f(b); });
+    [["o-choice-a", (b) => choiceA(b, false)], ["o-choice-b", choiceB], ["o-choice-c", choiceC], ["o-succ-a", succA], ["o-succ-b", succB], ["o-succ-c", succC], ["o-bac", bacChart], ["o-income-pipe", incomePipe], ["o-monmaster", monMaster], ["o-levels", levelsChart]].forEach(([id, f]) => { const b = $(id); if (b) f(b); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
