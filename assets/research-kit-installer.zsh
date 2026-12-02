@@ -802,16 +802,17 @@ mkdir -p "$T/rules"
 cat > "$T/rules/model-effort.md" <<'RKIT_EOF_18'
 # Model and effort by task
 
-Use the cheapest model that does the job; raise effort before switching model; change one thing at
-a time. Skills set a default with `model:` in their frontmatter; override in the session with
-`/model` (and effort with `/effort` where available).
+Skills and agents do not pin a model (you, 1 Dec 2026): they run on the session's model, which
+defaults to the current model. Anyone can override with `/model` (and effort with `/effort`). The
+table below is advice for when you choose to override: raise effort before switching model, change
+one thing at a time.
 
 | Task | Model | Effort | Examples |
 |---|---|---|---|
-| Classification, screening, extraction to a fixed schema | haiku | low | `/bulk-classify`, renaming PDFs, ledger fields |
-| Retrieval, status, logs, formatting | haiku | low | `/start-session`, `/project-status`, `/update-log`, `/label-review`, table polish |
-| Drafting, code, data work, routine analysis | sonnet (default) | medium | analysis scripts, notes, lit-review phases 1 to 4 |
-| Planning, identification strategy, maths and derivations, referee simulation, hard debugging | opus | high | `/review-plan`, `/simulate-referee`, `/council`, design choices |
+| Classification, screening, extraction to a fixed schema | haiku | low | `/data-review classify`, renaming PDFs, ledger fields |
+| Retrieval, status, logs, formatting | haiku | low | `/session start|status|log`, `/data-review labels`, table polish |
+| Drafting, code, data work, routine analysis | session model (default) | medium | analysis scripts, notes, lit-review phases 1 to 4 |
+| Planning, identification strategy, maths and derivations, referee simulation, hard debugging | opus | high | `/review plan|referee|council`, `/paper plan`, design choices |
 
 Signals to move up: the smoke test fails on substance, not on format; the model contradicts the
 supplied evidence; derivations rest on assumptions the source does not make. Signals to move down:
@@ -946,9 +947,9 @@ Absorbs: bulk-classify, label-review, present-results. `check` dispatches the ex
 
 | Mode | What | Model | Details |
 |---|---|---|---|
-| `classify` | Code items with a frozen prompt via `claude -p`, smoke test first | haiku (per item) | below |
-| `labels` | Offline HTML page to check model labels by hand | haiku | below |
-| `results` | Short factual paper + minimum chart set + reviewer agent | sonnet, effort medium | `references/results.md` |
+| `classify` | Code items with a frozen prompt via `claude -p`, smoke test first | session model | below |
+| `labels` | Offline HTML page to check model labels by hand | session model | below |
+| `results` | Short factual paper + minimum chart set + reviewer agent | session model | `references/results.md` |
 | `check` | Independent review of numbers, code, artifacts | agents | below |
 
 ## `classify`: bulk coding
@@ -962,7 +963,7 @@ For coding tasks with a fixed label set: interview transcripts (themes, grievanc
 4. **Validate** a random sample with `labels` before using labels in research; report agreement as consistency with the model, not accuracy.
 
 Model and cost:
-- Default `--model haiku` (cheapest that does classification well). Move up only if the smoke test fails on substance. See `~/.claude/rules/model-effort.md`.
+- No model is pinned: `classify.py` uses your Claude Code default unless you pass `--model`. A cheaper model is often enough for classification; move up if the smoke test fails on substance. See `~/.claude/rules/model-effort.md`.
 - Calls run on the **Claude subscription**, not the API: much cheaper per item, but they draw on the same usage allowance as your sessions and can exhaust it quickly. Run large jobs overnight in a small batch size, and check the allowance first. The script refuses to run if API credentials are set in the shell.
 - Failures stop the run and are logged in `failures.jsonl`; nothing retries automatically.
 
@@ -998,7 +999,7 @@ mkdir -p "$T/skills/data-review/references"
 cat > "$T/skills/data-review/references/results.md" <<'RKIT_EOF_22'
 # `results`: present the results
 
-Carried over from `present-results` (frontmatter there: model sonnet, effort medium). Arguments: `[project] [--paper | --story | --review-only]`.
+Carried over from `present-results` (frontmatter there: effort medium). Arguments: `[project] [--paper | --story | --review-only]`.
 
 
 Writing goals (you, 26 Nov 2026): papers short, factual, to the point; the analysis carries the paper; as few charts as the argument needs. Tangents in sessions produce many charts and live artifacts; most are never checked. This skill decides what survives.
@@ -1100,7 +1101,7 @@ def main():
     a.add_argument("--items", required=True); a.add_argument("--prompt", required=True)
     a.add_argument("--labels", required=True, help="comma-separated label codes, e.g. L,U,N")
     a.add_argument("--fields", default="", help="comma-separated item fields to send (default: all)")
-    a.add_argument("--model", default="haiku", help="cheapest model that does the job; default haiku")
+    a.add_argument("--model", default=None, help="optional; default: your Claude Code default model")
     a.add_argument("--effort", default="", help="optional reasoning effort, if your CLI supports --effort")
     a.add_argument("--batch-size", type=int, default=5); a.add_argument("--limit", type=int, default=3)
     a.add_argument("--timeout", type=int, default=180); a.add_argument("--output", required=True)
@@ -1137,9 +1138,10 @@ def main():
                 batch = items[start:start + x.batch_size]
                 ev = [{k: v for k, v in i.items() if not fields or k in fields or k == "id"} for i in batch]
                 req = rubric + "\n\n" + WRAPPER.format(labels=", ".join(labels)) + "\n\n" + json.dumps(ev, ensure_ascii=False)
-                cmd = [exe, "-p", "--model", x.model, "--tools", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+                cmd = [exe, "-p", "--tools", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
                        "--setting-sources", "", "--no-session-persistence", "--output-format", "json", "--json-schema", json.dumps(schema)]
-                if x.effort: cmd[4:4] = ["--effort", x.effort]
+                if x.model: cmd[2:2] = ["--model", x.model]
+                if x.effort: cmd[2:2] = ["--effort", x.effort]
                 print(f"items {start + 1}-{start + len(batch)}", flush=True)
                 try:
                     p = subprocess.run(cmd, input=req, capture_output=True, text=True, cwd=scratch, timeout=x.timeout)
@@ -1227,7 +1229,7 @@ mkdir -p "$T/skills/lit-review"
 cat > "$T/skills/lit-review/SKILL.md" <<'RKIT_EOF_26'
 ---
 name: lit-review
-description: "From topic to verified review: academic papers AND public/policy reports (IGF, Cour des comptes, DG Trésor, France Stratégie, CAE, Insee, DARES, OECD, IMF, European Commission, central banks, think tanks). Modes: run (phased playbook: kickoff, discovery, validity x relevance screening, batched PDF request, extraction ledger, synthesis, draft, review, handoff), learn, fetch, ingest, read, digest, verify. Use for /lit-review, /learn-topic, /fetch-sources, /ingest-paper, /pdf-chunker, /lit-review-digest, /lit-review-verify; \"start/resume the literature review\", \"teach me X\", \"brief me on the literature on X\", \"new project on X\", \"fetch the PDFs\", \"download the sources\", \"ingest this paper\", \"file this paper\", \"read this long PDF\", \"paper summaries\", \"reading digest\", \"key ideas from each paper\", \"check my citations\"."
+description: "From topic to verified review: academic papers AND the public and policy reports relevant to any topic and country (audit and evaluation bodies, statistical offices, ministries, central banks, advisory councils, international organisations, think tanks). Modes: run (phased playbook: kickoff, discovery, validity x relevance screening, batched PDF request, extraction ledger, synthesis, draft, review, handoff), learn, fetch, ingest, read, digest, verify. Use for /lit-review, /learn-topic, /fetch-sources, /ingest-paper, /pdf-chunker, /lit-review-digest, /lit-review-verify; \"start/resume the literature review\", \"teach me X\", \"brief me on the literature on X\", \"new project on X\", \"fetch the PDFs\", \"download the sources\", \"ingest this paper\", \"file this paper\", \"read this long PDF\", \"paper summaries\", \"reading digest\", \"key ideas from each paper\", \"check my citations\"."
 argument-hint: "run [new <topic> | resume | phase <n> | screen <pdf>] | learn <topic> [project] [--depth quick|full] | fetch [list|ledger.csv] [--out papers/] | ingest <pdf> | read <pdf> [--pages 10] | digest [project-dir] [--papers ids | --all-cited] | verify <tex> [--section name]"
 ---
 
@@ -1242,7 +1244,7 @@ Method kit: `~/.claude/skills/lit-review/method/` (`PLAYBOOK.md`, `prompts.md`, 
 | Mode | What | Details |
 |---|---|---|
 | `run` (default) | Phased review in LaTeX, gates in `method/PLAYBOOK.md` | below |
-| `learn` | One HTML page teaching a new topic: map, gaps, data (sonnet, effort high) | `references/learn.md` |
+| `learn` | One HTML page teaching a new topic: map, gaps, data | `references/learn.md` |
 | `fetch` | Download sources one at a time through Claude in Chrome | `references/fetch.md` |
 | `ingest` | File one PDF, read it in full, note + catalogues | `references/ingest.md`, `references/CONVENTIONS.md` |
 | `read` | Read a long PDF in page chunks with page references | below |
@@ -1254,8 +1256,8 @@ Arguments: `new <topic>` (set up a new project in the current directory), `resum
 
 1. Read `method/PLAYBOOK.md`. Follow its phases and gates exactly.
 2. `new`: run `bash ~/.claude/skills/lit-review/method/scripts/preflight.sh .`, then ask **all** questions in `method/templates/kickoff-questions.md` in one message with defaults filled in. Write the answers into `CLAUDE.md` (from `method/templates/CLAUDE.md.template`). Do not search before the kickoff answers are recorded.
-3. **Two kinds of source, one ledger.** The review covers academic papers and non-academic sources (public and policy reports, think tanks, official statistics), in the same format as the programmes-2027 work (`<an earlier policy-review project of yours>`, the `*-materiau.md` files, and the agent brief `~/.claude/skills/notes/templates/agent-brief.md`).
-   - Phase 1 discovery has a fourth track, **public and policy reports**: official sites and report databases (IGF, Cour des comptes, DG Trésor, France Stratégie, CAE, Insee, DARES, vie-publique.fr, OECD, IMF, European Commission, ECB and central banks, think tanks), not only OpenAlex.
+3. **Two kinds of source, one ledger.** On any topic and in any country, the review covers academic papers AND the relevant public and policy reports: report agents search the institutions that matter for that topic (government audit and evaluation bodies, statistical offices, ministries, central banks, international organisations, independent fiscal or advisory councils, think tanks). Which institutions and countries is decided at kickoff (question 7b) from the topic, never from a fixed list. Both strands go in the same ledger and the same validity x relevance screening.
+   - Phase 1 discovery has a fourth track, **public and policy reports**: report agents search the official sites and report databases of the institutions chosen at kickoff for this topic and these countries (PLAYBOOK Phase 1, step 6), not only OpenAlex.
    - `ledger.csv` has `source_type` = academic / public-report / think-tank / statistics. Reports are scored on `validity` too: 3 = official evaluation with a causal design or audited costing; 2 = official statistics or costing without evaluation; 1 = descriptive report; 0 = advocacy.
    - **Screening rule, every source type: Tier A = validity >= 2 and relevance >= 2.** Tier B = one of the two >= 2 and the other 1. Tier C = everything else. A heavily cited source with validity <= 1 is context, never evidence for a causal claim.
    - Synthesis and write-up keep the two strands visible: academic evidence, then what public reports say, then where they agree or conflict (and why: scope, date, method, commissioner).
@@ -1328,13 +1330,20 @@ Preflight (run `scripts/preflight.sh`):
 5. **Adversarial queries** (run now, not later): "[main finding] null",
    "[main finding] confound", "[main finding] critique", "[leading outcome]
    [alternative explanation]", plus replications in other countries.
-6. **Public and policy reports** (fourth track, run every time): search the
-   official sites and report databases directly, not only OpenAlex: IGF, Cour des
-   comptes, DG Trésor, France Stratégie, CAE, Insee, DARES, Drees, vie-publique.fr
-   (rapports), OECD iLibrary, IMF, European Commission (JRC, DG ECFIN), ECB and
-   central banks, and think tanks (IFS, Resolution Foundation, Institut Montaigne,
-   Terra Nova, Bruegel, Brookings, PIIE...). Queries: the question in French and in
-   English, plus "évaluation", "rapport", "revue de dépenses", "chiffrage". Record
+6. **Public and policy reports** (fourth track, run every time, any topic and
+   any country): report agents go through the public reports relevant to the
+   question, searching official sites and report databases directly, not only
+   OpenAlex. Build the institution list at kickoff (question 7b) from the topic
+   and the countries in scope, for each country: audit and evaluation bodies
+   (e.g. a court of auditors, inspectorates, GAO, NAO), statistical offices,
+   ministries and their analysis units, central banks, independent fiscal and
+   economic advisory councils, parliamentary research services; then
+   international organisations (OECD, IMF, World Bank, ILO, European Commission
+   and its agencies, ECB) and think tanks across the spectrum. Example for France:
+   Cour des comptes, IGF, DG Trésor, France Stratégie, CAE, Insee, DARES;
+   for the UK: NAO, OBR, ONS, IFS, Resolution Foundation. Queries: the question in
+   each language of the countries in scope, plus "evaluation", "review",
+   "impact assessment", "costing" and their translations. Record
    each hit with its `source_type` (see Phase 2). Same rule as for papers: a
    figure counts only if read in the report itself, with page or table.
 
@@ -1418,8 +1427,7 @@ From the ledger, build (in `raw-inputs/synthesis.md`):
 - **Two strands kept visible**: for each section, (a) the academic evidence,
   (b) what public reports and statistics say (`source_type` public-report,
   think-tank, statistics), (c) where they agree or conflict, and why (scope,
-  date, method, who commissioned it). Same order as the programmes-2027
-  material (`<an earlier policy-review project of yours>`).
+  date, method, who commissioned it).
 - A **disagreement map**: results that conflict, and the candidate explanations
   (outcome type, country, confound, firm selection, timing).
 - A shared-data check (count papers per provider).
@@ -1923,7 +1931,7 @@ Suggested defaults from the pilot review are in brackets.
 ## Evidence standard
 6. Causal only, or also descriptive work cited explicitly as a counterpoint? [causal; descriptive allowed only when labelled]
 7. Accepted source types. [NBER, SSRN, arXiv, IZA, central banks, Census, journals, Anthropic research reports]
-7b. Public and policy reports: which institutions count, and in which countries? [IGF, Cour des comptes, DG Trésor, France Stratégie, CAE, Insee, DARES, OECD, IMF, European Commission, central banks, named think tanks; scored on the report validity scale, kept as a separate strand]
+7b. Public and policy reports: which institutions count, and in which countries? [default: built from the topic and the countries in scope: each country's audit and evaluation bodies, statistical office, relevant ministries, central bank, independent fiscal or advisory council; then OECD, IMF, World Bank, European Commission and think tanks across the spectrum; scored on the report validity scale, kept as a separate strand]
 8. Pre-floor or out-of-scope papers used as *benchmarks*: allowed, and how many? [yes, ≤2, labelled "before GenAI"]
 9. Minimum bar for "verified". [figures checked against full text or official abstract; press releases never count]
 
@@ -2251,7 +2259,7 @@ mkdir -p "$T/skills/lit-review/references"
 cat > "$T/skills/lit-review/references/learn.md" <<'RKIT_EOF_42'
 # `learn`: teach you a new topic
 
-Carried over from `learn-topic` (frontmatter there: model sonnet, effort high). Arguments: `<topic> [project] [--depth quick|full]`.
+Carried over from `learn-topic` (frontmatter there: effort high). Arguments: `<topic> [project] [--depth quick|full]`.
 
 
 You know a little of the literature and has instincts; you need to absorb a lot quickly and find the gap. Pedagogy first: plain terms, concrete numbers with a reference point, landmark study first.
@@ -2289,7 +2297,6 @@ cat > "$T/skills/live-tracker/SKILL.md" <<'RKIT_EOF_43'
 name: live-tracker
 description: Keep research results live as small JSON artifacts (claim, estimate, figure, dataset, paper card), each with its source, validity, regeneration command and input hash, refreshed when data or literature change and drawn as one graph (question, evidence, claim). Modes init, emit, refresh, view, schedule. Use for "make this live", "emit artifacts", "refresh the estimates", "what changed since the data update", "show the constellation", "living paper", /live-tracker; called by /paper live and /notes update.
 argument-hint: "init|emit|refresh|view|schedule <project or artifacts dir> [--id ID] [--force]"
-model: sonnet
 effort: medium
 ---
 
@@ -2788,7 +2795,7 @@ Common rules: times in Europe/London; Meetings on calendars you cannot read are 
 | Mode | When | Output | Details |
 |---|---|---|---|
 | `prep` | Before any meeting (Friday mornings for your supervisor) | `<project>/meetings/<date>-<slug>-brief.md`, optional agenda draft | below |
-| `live` | Working meeting on a paper or note with a co-author (`prepare` the day before, `run` during, `after`) | agenda, live decision log, edits applied | `references/live.md` (model sonnet, effort medium) |
+| `live` | Working meeting on a paper or note with a co-author (`prepare` the day before, `run` during, `after`) | agenda, live decision log, edits applied | `references/live.md` (effort medium) |
 | `after` | After any meeting | summary, history entry, follow-up draft, tracked suggestions | below |
 | `weekly` | After a recurring project meeting (Fridays after your supervisor) | dashboard updated, design changes proposed | `references/weekly.md` |
 
@@ -2823,7 +2830,7 @@ mkdir -p "$T/skills/meetings/references"
 cat > "$T/skills/meetings/references/live.md" <<'RKIT_EOF_48'
 # `live`: working meeting on a paper or note
 
-Carried over from `working-meeting` (frontmatter there: model sonnet, effort medium; spawn a sonnet subagent for heavy steps if the session runs another model).
+Carried over from `working-meeting` (frontmatter there: effort medium).
 
 Run a working meeting on a paper or note with a co-author (e.g. Your supervisor): before, an agenda built from the plan and open questions; during, go section by section in a shared Google Doc and record decisions and edits live; after, apply the agreed edits and write up actions.
 
@@ -2883,7 +2890,6 @@ cat > "$T/skills/paper/SKILL.md" <<'RKIT_EOF_50'
 name: paper
 description: "Groundwork-to-draft pipeline for a NEW academic paper topic. Modes learn (teach the literature: map, key results chart, missing link), data (what data exist, public vs restricted, access, cost), lit (lit-review run with validity x relevance, papers then public reports), plan (your structure, evidence attached, then a detailed INSTRUCTIONS.md), run (data, analysis, formatting and reviewer agents; tested code; human gate on every data and specification decision), live (JSON artifacts per estimate), site, status. Use for \"new paper on X\", \"start a paper\", \"groundwork for a paper\", \"run the analysis plan\", \"where is the paper\", /paper."
 argument-hint: "learn|data|lit|plan|run|live|site|status <topic or project> [--module N]"
-model: sonnet
 effort: high
 ---
 
@@ -2932,7 +2938,7 @@ Claude offers gaps; **you pick** (Hall: models design well, choose questions poo
 Details: `references/data-review.md`. Up to 4 agents in parallel (public microdata and aggregates; administrative and restricted; private or commercial; replication packages of the key papers). Output `data/inventory.csv`: dataset, provider, unit, coverage, years, key variables, **access** (public download / registration / restricted: CASD, ONS SRS, UKDS secure, Census RDC / commercial), route and steps, delay, cost, licence, example paper that used it, preview. Free public files are downloaded and previewed (first rows, one summary chart); restricted ones get the application route and a realistic delay. Never request access, register or pay without your yes.
 
 ### `lit <topic>`: literature
-Calls `/lit-review run` (phased playbook, staged `lit-review` skill) in `lit/`. Screening uses **validity x relevance** (each 0 to 3; Tier A = both >= 2), causal designs first. The ledger has a `source_type` column (`academic` / `report`): public reports are scored on validity too (method stated, data named, peer review or audit-office procedure). The synthesis presents both strands in this order: **academic evidence, then public reports, then where they agree or conflict** (same format as `<an earlier policy-review project of yours>`: every figure with source, page, comparison point). Citations checked by the `citation-checker` agent before anything is drafted.
+Calls `/lit-review run` (phased playbook, staged `lit-review` skill) in `lit/`. Screening uses **validity x relevance** (each 0 to 3; Tier A = both >= 2), causal designs first. The ledger has a `source_type` column (`academic` / `report`): public reports are scored on validity too (method stated, data named, peer review or audit-office procedure). The synthesis presents both strands in this order: **academic evidence, then public reports, then where they agree or conflict** (every figure with source, page and comparison point; report institutions chosen from the topic and countries, not a fixed list). Citations checked by the `citation-checker` agent before anything is drafted.
 
 ### `plan`: planning first, then the instruction file
 1. Run `/writing plan` (today `plan-writing`): you give the structure (dictation, Wispr Flow, bullets); agents attach evidence from `lit/ledger.csv` and `data/inventory.csv`; Claude suggests in a separate box; you write the analysis lines and approves.
@@ -2964,7 +2970,7 @@ Calls `/site-builder new <paper>-results` with the kept charts (`/data-review re
 - Never invent a number, a citation or a data source; unverified items marked `to check`.
 - Restricted, interview or participant data never go into a Gemini brief or a web tool.
 - No commit, push, registration, purchase, data access request, Overleaf push or publication without your yes.
-- Model per mode: `learn`, `data`, `lit` sonnet; `plan` step 2 and council opus (high); `status` haiku.
+- Model: every mode runs on the session's model (the current default); users can override with `/model`.
 
 ## Smoke test
 See `../NEW-SKILLS.md`: `paper_status.py --init` on a scratch folder, one decision row approved, a module with a failing test refused.
@@ -3060,7 +3066,7 @@ cat > "$T/skills/paper/references/data-review.md" <<'RKIT_EOF_52'
 
 Goal: in one sitting you see what data could answer each candidate gap, what you can download today, what needs an application, and what it costs.
 
-## Agents (parallel, at most 4; sonnet)
+## Agents (parallel, at most 4)
 | Agent | Searches | Typical sources |
 |---|---|---|
 | Public | open microdata and aggregates | Insee (fichiers détail), DARES, DEPP, Eurostat, OECD, ONS, BLS/CPS, IPUMS, World Bank, data.gouv.fr |
@@ -3839,7 +3845,7 @@ Announce: "**Reviewing as:** Meticulous [role]. (Override with `role:\"...\"`.)"
 Queries: A "[technique] best practices [year]"; B "[domain] common pitfalls" or "failure modes"; C (deep) "[method] implementation guide"; D (deep) "[domain] checklist [year]". `quick`: no web search; `standard`: A + B; `deep`: A to D. Also scan local references relevant to the domain (skills, rules). If web search fails, say "Web research unavailable; review based on local references and domain knowledge." Distil 3 to 5 principles.
 
 ## Step 4: Structured review (fresh agent)
-Dispatch a `general-purpose` subagent (model sonnet) with:
+Dispatch a `general-purpose` subagent with:
 ```
 You are a meticulous [role]. Your job is to find what's missing, what will break, and what's wishful thinking. Do not rationalize or hedge.
 PLAN TO REVIEW: [full plan]
@@ -3918,14 +3924,14 @@ All modes work on the same project files: `README.md`, `CLAUDE.md` / `AGENTS.md`
 
 | Mode | What | Model / effort | Details |
 |---|---|---|---|
-| `start` | Read context, report where things stand; change nothing | haiku, low (spawn a haiku subagent if the session runs a bigger model) | below |
-| `log` | Factual mid-session checkpoint in the history | haiku, low | below |
-| `status` | Read-only Git view | haiku, low | below |
-| `close` | History entry, stale context, inbox archive, commit **proposal** | sonnet | `references/close.md` |
-| `recall` | Search past session logs | haiku, low | below |
-| `share-setup` / `share-update` | Shared repo with SHARED_CONTEXT.md for a co-author | sonnet | `references/share.md` |
-| `share-load` | Load the co-author's SHARED_CONTEXT.md | haiku | `references/share.md` |
-| `share-post` | Session summary or weekly digest to the project's Slack channel | sonnet | `references/share.md` |
+| `start` | Read context, report where things stand; change nothing | session model | below |
+| `log` | Factual mid-session checkpoint in the history | session model | below |
+| `status` | Read-only Git view | session model | below |
+| `close` | History entry, stale context, inbox archive, commit **proposal** | session model | `references/close.md` |
+| `recall` | Search past session logs | session model | below |
+| `share-setup` / `share-update` | Shared repo with SHARED_CONTEXT.md for a co-author | session model | `references/share.md` |
+| `share-load` | Load the co-author's SHARED_CONTEXT.md | session model | `references/share.md` |
+| `share-post` | Session summary or weekly digest to the project's Slack channel | session model | `references/share.md` |
 
 ## `start`: orient without changing anything
 1. Read `README.md` (stable conventions) and the project `CLAUDE.md` (or `AGENTS.md`, which points to it).
@@ -3988,7 +3994,7 @@ mkdir -p "$T/skills/session/references"
 cat > "$T/skills/session/references/close.md" <<'RKIT_EOF_70'
 # `close`: close a working session
 
-Carried over from `close-session` (adapted from Arnaud Dyèvre, AI agents for economic research (2026), CC BY 4.0), plus the steps of the legacy `/done` command that still apply. Model: default (sonnet).
+Carried over from `close-session` (adapted from Arnaud Dyèvre, AI agents for economic research (2026), CC BY 4.0), plus the steps of the legacy `/done` command that still apply. Model: the session's model.
 
 Invoking this mode authorises the history and context updates. It does **not** authorise a commit: your rule is "never git commit without my explicit yes", and pushing always needs a separate request.
 
@@ -4247,7 +4253,6 @@ cat > "$T/skills/site-builder/SKILL.md" <<'RKIT_EOF_76'
 name: site-builder
 description: Build neat, reproducible static sites with the programmes-2027 look (tabs, folded cards with badges, filters, fact-check boxes, tables, simple charts), open or encrypted in the browser, from one content.json; also turn a Beamer deck into an HTML presentation. Modes new, build, deck, encrypt, publish. Use for "make a site for X", "build the results site", "put this on a page", "encrypted site for the team", "turn my Beamer slides into HTML", /site-builder; called by /paper site.
 argument-hint: "new <name> [--encrypted] | build <site> | deck <beamer folder> | encrypt <site> | publish <site>"
-model: sonnet
 effort: medium
 ---
 
@@ -5242,7 +5247,6 @@ cat > "$T/skills/video/SKILL.md" <<'RKIT_EOF_87'
 name: video
 description: "Turn a note or a paper into a 60 to 90 second explainer video: script from the source's key figures (each checked against the source), charts rendered from the source data, voice from your personal ElevenLabs account, French and English subtitles, assembly with ffmpeg, disclosure \"Vidéo générée avec IA\". Never posts anything; any paid generation needs your yes. Use for \"make a video of this note\", \"explainer video\", \"vidéo de la note\", \"short video for the paper\", /video."
 argument-hint: "<note doc | paper folder> [--format 9:16|16:9] [--lang fr|en]"
-model: sonnet
 effort: medium
 ---
 
@@ -5725,7 +5729,7 @@ Principle (you, 26 Nov 2026): AI effort goes into the plan, not the draft. Claud
 
 | Mode | What | Model | Details |
 |---|---|---|---|
-| `plan` | your structure + evidence per point + suggestions; draft only after "plan approved" | sonnet, effort medium | `references/plan.md` |
+| `plan` | your structure + evidence per point + suggestions; draft only after "plan approved" | session model | `references/plan.md` |
 | `ideas` | Ranked pitches for a co-authored op-ed, interactive pitch book | default | `references/ideas.md` |
 | `agenda` | Draft, update, review a research agenda; `fit <idea>` | default | `references/agenda.md` |
 | `edits` | Compare drafts with what you sent; propose voice-rule edits | default | `references/edits.md` |
@@ -5743,7 +5747,7 @@ Read `references/ideas.md`. Every hook about a co-author carries a source URL an
 Read `references/agenda.md`. Do not share, email or upload the document (you send it himself); never invent a figure; no deep research or lit review inside a `draft`.
 
 ## `edits`
-Read `references/edits.md`. Folders under `~/claude-system/voice/learning/`. Never send, delete or modify emails. Never edit a rule file in `~/.claude/rules` without your yes per edit (old version archived first).
+Read `references/edits.md`. Folders under `~/claude-system/voice/learning/`. Never send, delete or modify emails. Since 2 December 2026 the rules learned from your edits are applied automatically after one email (additions only, old version archived first, every added line reported; limits in `references/edits.md` step 5). Any other change to a rule file in `~/.claude/rules` needs your yes.
 
 ## `voice`: voice corpus
 Carried over from `voice-pack` (adapted from claudeblattman.com/build-your-own/voice, MIT). Arguments: `[--n 100] [--type email|daily-update|thinktank|academic]`.
@@ -5918,11 +5922,18 @@ Folders (create if missing): `~/claude-system/voice/learning/`
 1. **Find pairs.** For each draft file (or those in `--since`), search the thread in Gmail (`in:sent`, thread id) for the message you sent after the draft date. No sent message → leave it, report "not sent yet". Sent unchanged → note "sent as drafted" (a positive signal).
 2. **Diff.** Save the pair in `pairs/`. List each change: wording, deletion, addition, structure, tone, facts. Ignore signatures and quoted text.
 3. **Candidates.** One record per change that looks like a pattern, not a one-off fact: before, after, the rule it suggests in one line, which rule file it belongs to (`core-voice.md`, `email-voice.md`, `daily-update-voice.md`, `academic-voice.md`, `thinktank-voice.md`), and how many pairs show it. A one-off fact correction is logged but marked `fact` and never becomes a rule.
-4. **Propose.** Group candidates seen in 2 or more pairs (or 1 if you flag it) into proposed edits to the rule files, shown as exact diffs. Ask for your yes per edit.
-5. **Apply on yes only.** Copy the old rule to `archive/<date>-<file>`, edit the rule file (the edit needs your approval: `~/.claude/rules` is protected), mark candidates accepted. Rejected candidates stay in the index as rejected so they are not proposed again.
+4. **Group.** Group candidates into edits to the rule files, written as exact diffs.
+5. **Apply automatically (standing authorisation, you, 2 December 2026: "apply automatically after one email").** A candidate seen in one pair is enough. For each rule file touched: copy the current file to `archive/<file>.<date>.md`, then add the new lines to the rule file, each ending with "(from your edit of <date>, <n> pair(s))". Mark the candidates accepted in `CANDIDATE_INDEX.md`. Then report every line added, with the before/after example it came from, so you can strike any of them; a line you strike is removed and its candidate marked rejected, so it is not derived again.
+   Limits on the automatic step:
+   - Only add lines, or tighten a line that already says the same thing. Never delete or loosen an existing rule automatically.
+   - A candidate that contradicts an existing rule line is not applied: list it under "conflicts, needs your call".
+   - One-off fact corrections (a name, a date, a figure) never become rules.
+   - At most 6 new lines per rule file per run; the rest wait in the index as open.
+   - The rule files must stay under 200 lines each: if a file would pass that, stop and say so instead of adding.
+   When the run is not automatic (you ran `/writing edits` himself and asks to see proposals first), show the diffs and wait for your yes as before.
 6. **Regressions.** If you say a register "used to work better", run `/review council --type decision` on the last 3 accepted rules for that file before changing anything.
 
-Never send, delete or modify emails. Never edit a rule file without your yes.
+Never send, delete or modify emails. Rule files are edited without asking only inside the limits of step 5 (additions from your own edits, old version archived, every change reported); any other change to a rule file needs your yes.
 RKIT_EOF_94
 
 mkdir -p "$T/skills/writing/references"
@@ -5981,7 +5992,7 @@ mkdir -p "$T/skills/writing/references"
 cat > "$T/skills/writing/references/plan.md" <<'RKIT_EOF_96'
 # `plan`: plan first, then Gemini drafts
 
-Carried over from `plan-writing` (frontmatter there: model sonnet, effort medium). Arguments: `[project] [--from wispr|file|chat] [--doc google|word|md]`.
+Carried over from `plan-writing` (frontmatter there: effort medium). Arguments: `[project] [--from wispr|file|chat] [--doc google|word|md]`.
 
 
 Principle (you, 26 Nov 2026): AI is weak at thinking a problem through and strong at finding and explaining evidence. So AI effort goes into the **plan**, not the draft. You know what you want to say and how it should sound; Claude never writes the argument for you.
