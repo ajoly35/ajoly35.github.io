@@ -5308,8 +5308,58 @@ Script rules
 - No em-dashes; positive phrasing; no party label; Group notes: no invented position of any politician ("à vérifier" means the line is cut, not spoken).
 RKIT_EOF_88
 
+mkdir -p "$T/skills/video/references"
+cat > "$T/skills/video/references/style-whiteboard.md" <<'RKIT_EOF_89'
+# Whiteboard style: storyboard rules
+
+Modelled on two research explainers you liked (December 2026):
+- **Barbareschi, AI screeners in hiring** (posted by Javier Feinmann, x.com/javierfeinmann/status/2126840539668435376):
+  4 min 39, 16:9, hand-drawn stick figures and a purple robot on cream ruled paper, section label top left
+  ("The question", "The setting", "Result 1: human screeners"…), citation top right, one caption box bottom centre,
+  charts drawn in the same hand (bars with hatch fill, value labels in the bar colour), a closing "big picture" line.
+- **Velez, Kalla and Nikolovski, AI persuasion field experiment** (x.com/YamilRVelez/status/2127428248531558854):
+  30 s silent GIF, 16:9, white, one fixed question as the title ("Can a chatbot quietly change your mind?"),
+  one chart that builds in steps (dots flow into arms, then a coefficient plot), one caption line per step.
+
+What both do, and what the skill copies:
+| Rule | Why |
+|---|---|
+| Silent-first: the caption box carries the whole story | social feeds autoplay muted; a voice is optional |
+| One idea per scene, one number per scene, with its reference point in the caption | the viewer reads one line at a time |
+| Section label top left names the step (Question, Data, Result 1, What it costs, Big picture) | the viewer always knows where they are in the argument |
+| Citation and "AI-generated video" top right on every frame | the source travels with every screenshot |
+| People are stick figures; groups are told apart by colour and one attribute (dress, top hat, cane) | readable at phone size, no real person depicted |
+| Everything is drawn on stroke by stroke, then held at least 1 s before the cut | motion guides the eye; the hold lets people read |
+| Charts drawn in the same hand, from the paper's numbers only; a sketch (two endpoints, an index) is labelled "sketch" | honesty about what the drawing shows |
+| Opens on a concrete story (an anecdote or a "you apply for a job" scene), closes on one sentence of meaning, then an end card with title, authors, journal, DOI | hook, payoff, attribution |
+
+## Storyboard arc (papers, 90 to 150 s; notes, 60 to 90 s)
+1. **Hook** (8 to 10 s): a concrete person or anecdote from the paper itself (its epigraph, its motivating example).
+2. **Question** (8 to 10 s): the paper's question in plain words, drawn as a pipeline (who, what, for whom).
+3. **Why it matters / setting** (8 to 11 s): the gap or the context, one number.
+4. **Data** (8 to 11 s): what is linked to what, in which countries, icons for each source.
+5. **Results** (one scene each, 10 to 13 s): a figure-and-chart pair; the chart carries the number.
+6. **Robustness or persistence** (optional, 10 to 12 s): the one fact that answers the obvious objection.
+7. **Implications** (one scene each): model counterfactuals, policy stakes; say "in the model" when it is a model.
+8. **Big picture** (8 to 10 s): one sentence, drawn large.
+9. **End card** (5 to 6 s): title, authors, journal and year, DOI, "AI-generated video".
+
+## Layout grid (1920 × 1080)
+- Header band y < 100: section label at (60, 48), citation and disclosure right-aligned at x = 1870.
+- Drawing area y 110 to 880; keep figure feet at y ≤ 840 so labels clear the caption box.
+- Caption box: bottom centre, at most 2 lines of about 75 characters, sans serif, white box with ink border.
+- Two-panel scenes split at x = 960 (thin rule-colour divider), headers at y = 160.
+- Colours: purple = women / treated group, teal = men / comparison, orange = headings and the idea (bulb),
+  green = gains, red = gaps and losses, grey = baseline. Keep the mapping fixed across the whole video.
+
+## Timing
+- Caption reading speed 15 characters per second plus 1 s (checked by `whiteboard.py check`).
+- Elements start 0.3 to 0.6 s apart; a whole scene is drawn by 60 % of its length.
+- 0.35 s erase (fade to the blank page) between scenes; the end card does not erase.
+RKIT_EOF_89
+
 mkdir -p "$T/skills/video/scripts"
-cat > "$T/skills/video/scripts/video.py" <<'RKIT_EOF_89'
+cat > "$T/skills/video/scripts/video.py" <<'RKIT_EOF_90'
 #!/usr/bin/env python3
 """Explainer video pipeline (60 to 90 s) from a storyboard JSON. Python 3 + Pillow + ffmpeg/ffprobe.
 
@@ -5688,10 +5738,687 @@ def main():
 
 if __name__ == "__main__":
     main()
-RKIT_EOF_89
+RKIT_EOF_90
+
+mkdir -p "$T/skills/video/scripts"
+cat > "$T/skills/video/scripts/whiteboard.py" <<'RKIT_EOF_91'
+#!/usr/bin/env python3
+"""Whiteboard explainer renderer: hand-drawn stick figures, icons and charts drawn on stroke by stroke,
+a section label top left, the citation top right, one caption box per scene. Python 3 + Pillow + ffmpeg.
+Style reference: references/style-whiteboard.md. Scene schema: references/whiteboard-schema.md.
+
+  whiteboard.py check  <scenes.json> [--material FILE ...] [--lang en]   numbers vs source, reading speed, rules
+  whiteboard.py sheet  <scenes.json> <out.png> [--lang en]               contact sheet: last frame of every scene
+  whiteboard.py still  <scenes.json> <scene-id> <out.png> [--t SEC] [--lang en]
+  whiteboard.py render <scenes.json> <out.mp4> [--lang en] [--fps 30] [--audio FILE] [--only ID,ID]
+
+Silent by default (captions carry the story, as in social autoplay). A voice track, if any, is made with
+video.py tts (paid, your yes first) and passed with --audio. Nothing is posted anywhere.
+"""
+import argparse, json, math, os, random, re, subprocess, sys, tempfile
+from PIL import Image, ImageDraw, ImageFont
+
+W, H, S = 1920, 1080, 2            # output size; S = supersampling factor (drawn at 2x, reduced)
+PAL = {"ink": (43, 43, 48), "muted": (120, 116, 108), "orange": (230, 120, 40), "teal": (38, 135, 125),
+       "purple": (125, 90, 195), "red": (200, 62, 50), "blue": (45, 105, 190), "green": (60, 150, 80),
+       "grey": (165, 160, 150), "bg": (251, 247, 239), "rule": (238, 231, 218), "white": (255, 255, 255)}
+FONT_FILES = {"hand": ("/System/Library/Fonts/Noteworthy.ttc", 0), "handb": ("/System/Library/Fonts/Noteworthy.ttc", 1),
+              "sans": ("/System/Library/Fonts/Avenir Next.ttc", 7), "sansb": ("/System/Library/Fonts/Avenir Next.ttc", 2)}
+_fc = {}
+
+
+def font(kind, size):
+    k = (kind, size)
+    if k not in _fc:
+        p, i = FONT_FILES[kind]
+        try:
+            _fc[k] = ImageFont.truetype(p, int(size * S), index=i)
+        except OSError:
+            _fc[k] = ImageFont.load_default()
+    return _fc[k]
+
+
+def col(c):
+    if isinstance(c, (list, tuple)):
+        return tuple(c)
+    return PAL.get(c or "ink", PAL["ink"])
+
+
+def tint(c, k=0.78):
+    c, b = col(c), PAL["bg"]
+    return tuple(int(c[i] * (1 - k) + b[i] * k) for i in range(3))
+
+
+def tr(v, lang):
+    """A text field is a string or {"en": ..., "fr": ...}."""
+    if isinstance(v, dict):
+        v = v.get(lang) or v.get("en") or next(iter(v.values()))
+    v = v or ""
+    if lang == "fr":   # French typography: no line break before % : ? ! » or after «
+        v = re.sub(r" ([%:?!»;])", " \\1", v).replace("« ", "« ")
+        v = re.sub(r"(?<=\d) (?=\d{3}\b)", " ", v)
+    return v
+
+
+# ---------- geometry: wobbly hand-drawn strokes ----------
+
+def wobble(points, seed, amp=1.5, step=7):
+    rng = random.Random(seed)
+    out = []
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        L = math.hypot(x1 - x0, y1 - y0) or 1
+        n = max(2, int(L / step))
+        nx, ny = -(y1 - y0) / L, (x1 - x0) / L
+        p1, p2, f = rng.uniform(0, 6.3), rng.uniform(0, 6.3), rng.uniform(0.8, 1.8)
+        a = amp * min(1, L / 60)
+        for i in range(n + 1):
+            t = i / n
+            o = a * (0.75 * math.sin(p1 + t * f * math.pi) + 0.25 * math.sin(p2 + t * 7))
+            out.append((x0 + (x1 - x0) * t + nx * o, y0 + (y1 - y0) * t + ny * o))
+    return out
+
+
+def ellipse_pts(cx, cy, rx, ry, a0=0, a1=360, n=None, seed=0):
+    rng = random.Random(seed)
+    n = n or max(16, int((rx + ry) * 0.5 * abs(a1 - a0) / 360 * 1.2))
+    j = rng.uniform(-0.04, 0.04)
+    return [(cx + rx * (1 + j * math.sin(3 * t)) * math.cos(t), cy + ry * (1 + j * math.cos(2 * t)) * math.sin(t))
+            for t in (math.radians(a0 + (a1 - a0) * i / n) for i in range(n + 1))]
+
+
+def rrect_pts(x, y, w, h, r=14):
+    r = min(r, w / 2, h / 2)
+    pts = []
+    for cx, cy, a0 in ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0), (x + r, y + h - r, 90), (x + r, y + r, 180)):
+        pts += [(cx + r * math.cos(math.radians(a0 + 90 * i / 5)), cy + r * math.sin(math.radians(a0 + 90 * i / 5))) for i in range(6)]
+    return pts + [pts[0]]
+
+
+# ---------- ops: everything compiles to strokes, fills and texts drawn in order ----------
+# ("s", pts, color, width) stroke (already wobbled) | ("f", polygon, rgb) fill | ("t", x, y, text, font, rgb, anchor)
+
+class Ops(list):
+    def __init__(self, seed):
+        super().__init__()
+        self.seed = seed
+
+    def line(self, pts, c="ink", w=4, wob=True):
+        self.seed += 1
+        self.append(("s", wobble(pts, self.seed) if wob else list(pts), col(c), w))
+
+    def poly(self, pts, c="ink", w=4, fill=None):
+        if fill:
+            self.append(("f", list(pts), col(fill)))
+        self.line(list(pts) + [pts[0]], c, w)
+
+    def ell(self, cx, cy, rx, ry, c="ink", w=4, fill=None, a0=0, a1=360):
+        self.seed += 1
+        pts = ellipse_pts(cx, cy, rx, ry, a0, a1, seed=self.seed)
+        if fill:
+            self.append(("f", pts, col(fill)))
+        self.append(("s", pts, col(c), w))
+
+    def rrect(self, x, y, w, h, c="ink", lw=4, fill=None, r=14):
+        pts = rrect_pts(x, y, w, h, r)
+        if fill:
+            self.append(("f", pts, col(fill)))
+        self.line(pts, c, lw)
+
+    def text(self, x, y, s, size=32, c="ink", kind="hand", anchor="mm", maxw=None, lh=1.18):
+        f = font(kind, size)
+        lines = wrap(s, f, maxw) if maxw else s.split("\n")
+        y0 = y - (len(lines) - 1) * size * lh / 2 if anchor[1] == "m" else y
+        for i, ln in enumerate(lines):
+            self.append(("t", x, y0 + i * size * lh, ln, f, col(c), anchor))
+
+    def hatch(self, x, y, w, h, c, gap=11, w_=2):
+        """Sketchy diagonal fill inside a rectangle."""
+        k = -h
+        while k < w:
+            xa, ya, xb, yb = x + max(k, 0), y + h - max(0, -k), x + min(k + h, w), y + h - min(h, w - k)
+            if xb > xa:
+                self.line([(xa, ya), (xb, yb)], tint(c, 0.35), w_, wob=False)
+            k += gap
+
+
+def wrap(s, f, maxw):
+    out = []
+    for para in s.split("\n"):
+        cur = ""
+        for wd in [w for w in para.split(" ") if w]:   # split on plain spaces only: NBSP keeps "13 %" together
+            t = (cur + " " + wd).strip()
+            if f.getlength(t) / S <= maxw or not cur:
+                cur = t
+            else:
+                out.append(cur)
+                cur = wd
+        out.append(cur)
+    return out
+
+
+def arrowhead(o, x0, y0, x1, y1, c, w, size=18):
+    a = math.atan2(y1 - y0, x1 - x0)
+    for d in (2.6, -2.6):
+        o.line([(x1, y1), (x1 + size * math.cos(a + d), y1 + size * math.sin(a + d))], c, w, wob=False)
+
+
+# ---------- element compilers (coordinates in 1920x1080 units) ----------
+
+def el_figure(o, e, lang):
+    x, y, s, c = e["x"], e["y"], e.get("scale", 1.0), e.get("color", "ink")
+    kind, arms, w = e.get("kind", "man"), e.get("arms", "down"), e.get("width", 4)
+    lean = 8 * s if kind == "old" else 0
+    hy = y - 150 * s
+    o.ell(x + lean, hy, 17 * s, 18 * s, c, w)
+    if kind == "woman":                                    # hair: two locks and a ponytail
+        o.line([(x - 15 * s, hy - 6 * s), (x - 21 * s, hy + 16 * s)], c, w)
+        o.line([(x + 15 * s, hy - 6 * s), (x + 21 * s, hy + 16 * s)], c, w)
+    if kind == "rich":                                     # top hat
+        o.line([(x - 22 * s, hy - 15 * s), (x + 22 * s, hy - 15 * s)], c, w)
+        o.rrect(x - 12 * s, hy - 42 * s, 24 * s, 27 * s, c, w, r=2)
+    if kind == "child":
+        pass
+    neck, hip, sh = (x + lean * 0.6, y - 132 * s), (x, y - 62 * s), y - 112 * s
+    if kind == "woman":
+        o.line([neck, (x, sh)], c, w)
+        o.poly([(x, sh - 4 * s), (x - 30 * s, y - 52 * s), (x + 30 * s, y - 52 * s)], c, w, fill=tint(c, 0.85))
+        legtop = y - 52 * s
+        o.line([(x - 12 * s, legtop), (x - 18 * s, y)], c, w)
+        o.line([(x + 12 * s, legtop), (x + 18 * s, y)], c, w)
+    else:
+        o.line([neck, hip], c, w)
+        o.line([hip, (x - 22 * s, y)], c, w)
+        o.line([hip, (x + 22 * s, y)], c, w)
+    shp = (x + lean * 0.5, sh)
+    hands = {"down": [(x - 30 * s, y - 70 * s), (x + 30 * s, y - 70 * s)],
+             "up": [(x - 38 * s, y - 170 * s), (x + 38 * s, y - 170 * s)],
+             "point": [(x - 30 * s, y - 70 * s), (x + 58 * s, y - 122 * s)],
+             "hold": [(x + 26 * s, y - 92 * s), (x + 34 * s, y - 96 * s)],
+             "think": [(x - 30 * s, y - 70 * s), (x + 10 * s, hy + 14 * s)]}[arms]
+    for hd in hands:
+        o.line([shp, hd], c, w)
+    if kind == "old":                                      # cane
+        o.line([(x + 30 * s, y - 70 * s), (x + 36 * s, y)], "muted", w)
+        o.ell(x + 37 * s, y - 72 * s, 6 * s, 5 * s, "muted", w, a0=180, a1=360)
+    if e.get("label"):
+        o.text(x, y + 28 * s, tr(e["label"], lang), e.get("label_size", 28), e.get("label_color", c))
+
+
+def el_crowd(o, e, lang):
+    """A row of small figures: kinds/colors cycle through the lists given."""
+    kinds, cols = e.get("kinds", ["man", "woman"]), e.get("colors", ["ink"])
+    for i in range(e["n"]):
+        el_figure(o, {"x": e["x"] + i * e.get("gap", 70), "y": e["y"], "scale": e.get("scale", 0.6),
+                      "kind": kinds[i % len(kinds)], "color": cols[i % len(cols)], "arms": e.get("arms", "down")}, lang)
+
+
+def el_text(o, e, lang):
+    o.text(e["x"], e["y"], tr(e["text"], lang), e.get("size", 34), e.get("color", "ink"), e.get("font", "hand"),
+           e.get("anchor", "mm"), e.get("maxw"))
+    if e.get("underline"):
+        f = font(e.get("font", "hand"), e.get("size", 34))
+        wdt = min(f.getlength(tr(e["text"], lang)) / S, e.get("maxw") or 9e9)
+        x0 = e["x"] - wdt / 2 if e.get("anchor", "mm")[0] == "m" else e["x"]
+        uy = e["y"] + e.get("size", 34) * 0.62
+        o.line([(x0, uy), (x0 + wdt, uy + 3)], e.get("underline"), 4)
+
+
+def el_box(o, e, lang):
+    x, y, w, h = e["x"], e["y"], e["w"], e["h"]
+    o.rrect(x, y, w, h, e.get("color", "ink"), e.get("width", 4), fill=e.get("fill"), r=e.get("r", 16))
+    if e.get("title"):
+        o.text(x + w / 2, y + e.get("title_size", 40) * 0.9, tr(e["title"], lang), e.get("title_size", 40),
+               e.get("title_color", e.get("color", "ink")), "handb", maxw=w - 30)
+    if e.get("text"):
+        ty = y + h / 2 + (e.get("title_size", 40) * 0.55 if e.get("title") else 0)
+        o.text(x + w / 2, ty, tr(e["text"], lang), e.get("size", 28), e.get("text_color", "ink"),
+               e.get("font", "hand"), maxw=w - 36)
+
+
+def el_line(o, e, lang):
+    o.line([tuple(p) for p in e["points"]], e.get("color", "ink"), e.get("width", 4))
+
+
+def el_arrow(o, e, lang):
+    pts = [tuple(p) for p in e["points"]]
+    if e.get("curve") and len(pts) == 2:                    # quadratic bend
+        (x0, y0), (x1, y1) = pts
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        L = math.hypot(x1 - x0, y1 - y0)
+        cx, cy = mx - (y1 - y0) / L * e["curve"], my + (x1 - x0) / L * e["curve"]
+        pts = [((1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1, (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y1)
+               for t in (i / 16 for i in range(17))]
+    c, w = e.get("color", "ink"), e.get("width", 4)
+    o.line(pts, c, w)
+    arrowhead(o, *pts[-2], *pts[-1], c, w)
+    if e.get("label"):
+        mx, my = pts[len(pts) // 2]
+        o.text(mx + e.get("label_dx", 0), my + e.get("label_dy", -28), tr(e["label"], lang), e.get("label_size", 26), c)
+
+
+def el_bulb(o, e, lang):
+    x, y, s, c = e["x"], e["y"], e.get("scale", 1), e.get("color", "orange")
+    o.ell(x, y, 26 * s, 28 * s, c, 4, fill=tint(c, 0.7), a0=130, a1=410)
+    o.line([(x - 12 * s, y + 24 * s), (x - 10 * s, y + 42 * s), (x + 10 * s, y + 42 * s), (x + 12 * s, y + 24 * s)], c, 4)
+    o.line([(x - 10 * s, y + 33 * s), (x + 10 * s, y + 33 * s)], c, 3)
+    for a in (-150, -110, -70, -30):
+        r = math.radians(a)
+        o.line([(x + 38 * s * math.cos(r), y + 38 * s * math.sin(r)), (x + 52 * s * math.cos(r), y + 52 * s * math.sin(r))], c, 3)
+
+
+def el_icon(o, e, lang):
+    x, y, s, c, n = e["x"], e["y"], e.get("scale", 1), e.get("color", "ink"), e["icon"]
+    if n == "phone":
+        o.rrect(x - 32 * s, y - 55 * s, 64 * s, 110 * s, c, 4, fill="white", r=10 * s)
+        o.rrect(x - 24 * s, y - 42 * s, 48 * s, 76 * s, c, 2, fill=tint(c, 0.8), r=3)
+        o.ell(x, y + 44 * s, 4 * s, 4 * s, c, 3)
+    elif n == "basket":
+        o.poly([(x - 50 * s, y - 10 * s), (x + 50 * s, y - 10 * s), (x + 38 * s, y + 40 * s), (x - 38 * s, y + 40 * s)], c, 4, fill="white")
+        o.ell(x, y - 10 * s, 34 * s, 36 * s, c, 4, a0=180, a1=360)
+        for k in (-20, 0, 20):
+            o.line([(x + k * s, y - 4 * s), (x + k * 0.8 * s, y + 34 * s)], c, 2)
+    elif n == "patent":
+        o.poly([(x - 38 * s, y - 50 * s), (x + 22 * s, y - 50 * s), (x + 38 * s, y - 34 * s), (x + 38 * s, y + 50 * s), (x - 38 * s, y + 50 * s)], c, 4, fill="white")
+        o.text(x, y - 26 * s, "PATENT", int(15 * s), c, "sansb")
+        for k in range(4):
+            o.line([(x - 26 * s, y + (-4 + 13 * k) * s), (x + 26 * s, y + (-4 + 13 * k) * s)], "grey", 2)
+    elif n == "firm":
+        o.poly([(x - 45 * s, y + 45 * s), (x - 45 * s, y - 20 * s), (x, y - 50 * s), (x + 45 * s, y - 20 * s), (x + 45 * s, y + 45 * s)], c, 4, fill="white")
+        for dx in (-22, 0, 22):
+            o.rrect(x + (dx - 7) * s, y - 8 * s, 14 * s, 16 * s, c, 2, r=2)
+        o.rrect(x - 10 * s, y + 18 * s, 20 * s, 27 * s, c, 3, r=2)
+    elif n == "box":
+        o.poly([(x - 40 * s, y - 20 * s), (x + 30 * s, y - 20 * s), (x + 30 * s, y + 45 * s), (x - 40 * s, y + 45 * s)], c, 4, fill=tint(c, 0.82))
+        o.line([(x - 40 * s, y - 20 * s), (x - 22 * s, y - 40 * s), (x + 48 * s, y - 40 * s), (x + 30 * s, y - 20 * s)], c, 4)
+        o.line([(x + 48 * s, y - 40 * s), (x + 48 * s, y + 25 * s), (x + 30 * s, y + 45 * s)], c, 4)
+    elif n == "plates":
+        for k in range(4):
+            o.ell(x, y - k * 12 * s, 42 * s, 10 * s, c, 3, fill="white")
+    elif n == "moneybag":
+        o.ell(x, y + 10 * s, 40 * s, 38 * s, c, 4, fill=tint(c, 0.8))
+        o.line([(x - 14 * s, y - 28 * s), (x, y - 40 * s), (x + 14 * s, y - 28 * s)], c, 4)
+        o.text(x, y + 12 * s, "$", int(40 * s), c, "handb")
+    elif n == "bowl":
+        o.ell(x, y, 46 * s, 30 * s, c, 4, fill="white", a0=0, a1=180)
+        o.line([(x - 46 * s, y), (x + 46 * s, y)], c, 4)
+        for dx in (-14, 4, 22):
+            o.line([(x + dx * s, y - 14 * s), (x + (dx - 6) * s, y - 30 * s), (x + dx * s, y - 46 * s)], "grey", 3)
+    elif n == "dishwasher":
+        o.rrect(x - 60 * s, y - 70 * s, 120 * s, 140 * s, c, 4, fill="white", r=8)
+        o.line([(x - 60 * s, y - 40 * s), (x + 60 * s, y - 40 * s)], c, 3)
+        o.line([(x - 30 * s, y - 25 * s), (x + 30 * s, y - 25 * s)], c, 5)
+        for dx in (-40, -25, 40):
+            o.ell(x + dx * s, y - 55 * s, 5 * s, 5 * s, c, 2)
+    elif n == "sink":
+        o.line([(x - 120 * s, y), (x + 120 * s, y)], c, 4)
+        o.ell(x, y, 60 * s, 30 * s, c, 4, a0=0, a1=180)
+        o.line([(x + 40 * s, y), (x + 40 * s, y - 45 * s), (x + 20 * s, y - 45 * s), (x + 20 * s, y - 35 * s)], c, 4)
+    elif n == "question":
+        o.text(x, y, "?", int(70 * s), c, "handb")
+    elif n == "check":
+        o.line([(x - 20 * s, y), (x - 5 * s, y + 18 * s), (x + 26 * s, y - 22 * s)], c, 6)
+    elif n == "cross":
+        o.line([(x - 18 * s, y - 18 * s), (x + 18 * s, y + 18 * s)], c, 6)
+        o.line([(x + 18 * s, y - 18 * s), (x - 18 * s, y + 18 * s)], c, 6)
+    if e.get("label"):
+        o.text(x, y + 75 * s, tr(e["label"], lang), e.get("label_size", 28), e.get("label_color", "ink"), maxw=e.get("label_w", 240))
+
+
+def el_door(o, e, lang):
+    """A wall standing on the floor (y + h) with an opening of `gap` px at floor level: figures walk through it."""
+    x, y, h, gap, c = e["x"], e["y"], e["h"], e.get("gap", 150), e.get("color", "ink")
+    top = y + h - gap
+    o.line([(x, y), (x, top)], c, 10)
+    o.line([(x - 24, top), (x + 24, top)], c, 6)
+    o.line([(x - 60, y + h), (x + 60, y + h)], "grey", 3)
+    if e.get("label"):
+        o.text(x, y - 34, tr(e["label"], lang), e.get("label_size", 32), e.get("label_color", c), "handb", maxw=360)
+
+
+def el_bars(o, e, lang):
+    """Vertical bars from data (each value from the source); sketchy hatch fill; value labels."""
+    x, y, w, h = e["x"], e["y"], e["w"], e["h"]
+    bars, vmax = e["bars"], e.get("vmax") or max(b["value"] for b in e["bars"]) * 1.15
+    o.line([(x, y), (x, y + h), (x + w, y + h)], "ink", 4)
+    if e.get("ylabel"):
+        o.text(x - 18, y - 32, tr(e["ylabel"], lang), 28, "muted", anchor="lm")
+    n = len(bars)
+    bw = w / n * 0.5
+    for i, b in enumerate(bars):
+        bx = x + w / n * (i + 0.25)
+        bh = h * b["value"] / vmax
+        c = b.get("color", "teal")
+        o.rrect(bx, y + h - bh, bw, bh, c, 4, fill=tint(c, 0.8), r=3)
+        o.hatch(bx + 3, y + h - bh + 3, bw - 6, bh - 6, c)
+        o.text(bx + bw / 2, y + h - bh - 30, tr(b.get("text", ""), lang), b.get("text_size", 34), c, "handb")
+        o.text(bx + bw / 2, y + h + 36, tr(b.get("label", ""), lang), 28, "ink", maxw=w / n * 0.95)
+
+
+def el_linechart(o, e, lang):
+    x, y, w, h = e["x"], e["y"], e["w"], e["h"]
+    (x0, x1), (y0, y1) = e["xrange"], e["yrange"]
+    px = lambda v: x + (v - x0) / (x1 - x0) * w
+    py = lambda v: y + h - (v - y0) / (y1 - y0) * h
+    o.line([(x, y), (x, y + h), (x + w, y + h)], "ink", 4)
+    for t in e.get("xticks", []):
+        o.text(px(t), y + h + 30, str(t), 26, "muted")
+    if e.get("ylabel"):
+        o.text(x, y - 32, tr(e["ylabel"], lang), 28, "muted", anchor="lm", maxw=w)
+    for sr in e["series"]:
+        pts = [(px(a), py(b)) for a, b in sr["points"]]
+        o.line(pts, sr.get("color", "teal"), 6)
+        for (a, b), (qx, qy) in zip(sr["points"], pts):
+            if sr.get("mark_ends") and (a, b) in (tuple(sr["points"][0]), tuple(sr["points"][-1])):
+                o.ell(qx, qy, 7, 7, sr.get("color", "teal"), 4, fill=sr.get("color", "teal"))
+        for lab in sr.get("labels", []):
+            o.text(px(lab["at"][0]) + lab.get("dx", 0), py(lab["at"][1]) + lab.get("dy", -30), tr(lab["text"], lang),
+                   lab.get("size", 28), sr.get("color", "teal"), "handb")
+
+
+def el_bracket(o, e, lang):
+    """Vertical curly bracket from y0 to y1 at x, label on the right."""
+    x, y0, y1, c = e["x"], e["y0"], e["y1"], e.get("color", "red")
+    m = (y0 + y1) / 2
+    o.line([(x, y0), (x + 14, y0 + 10), (x + 14, m - 10), (x + 26, m), (x + 14, m + 10), (x + 14, y1 - 10), (x, y1)], c, 4)
+    if e.get("label"):
+        o.text(x + 40, m, tr(e["label"], lang), e.get("label_size", 34), c, "handb", anchor="lm", maxw=e.get("maxw", 260))
+
+
+COMPILERS = {"figure": el_figure, "crowd": el_crowd, "text": el_text, "box": el_box, "line": el_line,
+             "arrow": el_arrow, "bulb": el_bulb, "icon": el_icon, "door": el_door, "bars": el_bars,
+             "linechart": el_linechart, "bracket": el_bracket}
+
+
+def compile_el(e, lang, seed):
+    o = Ops(seed)
+    COMPILERS[e["type"]](o, e, lang)
+    cost = []
+    for op in o:
+        if op[0] == "s":
+            cost.append(sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(op[1], op[1][1:])))
+        elif op[0] == "t":
+            cost.append(len(op[3]) * 14 + 1)
+        else:
+            cost.append(1)
+    return o, cost
+
+
+# ---------- frame drawing ----------
+
+def background():
+    im = Image.new("RGB", (W * S, H * S), PAL["bg"])
+    d = ImageDraw.Draw(im)
+    for yy in range(70, H, 38):
+        d.line([(0, yy * S), (W * S, yy * S)], fill=PAL["rule"], width=S)
+    return im
+
+
+def draw_ops(d, ops, cost, p):
+    """Draw the first p (0..1) of an element, in order: strokes grow, texts write on letter by letter."""
+    total = sum(cost) or 1
+    budget = total * 2 if p >= 0.999 else p * total
+    for op, c in zip(ops, cost):
+        if budget <= 0:
+            break
+        frac = 1.0 if budget >= c * 0.999 else budget / c
+        budget -= c
+        if op[0] == "f":
+            d.polygon([(a * S, b * S) for a, b in op[1]], fill=op[2])
+        elif op[0] == "s":
+            pts, keep, acc = op[1], [op[1][0]], 0
+            target = frac * c
+            for a, b in zip(pts, pts[1:]):
+                seg = math.hypot(b[0] - a[0], b[1] - a[1])
+                if acc + seg >= target:
+                    t = (target - acc) / seg if seg else 1
+                    keep.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+                    break
+                keep.append(b)
+                acc += seg
+            if len(keep) > 1:
+                d.line([(a * S, b * S) for a, b in keep], fill=op[2], width=int(op[3] * S), joint="curve")
+                r = op[3] * S / 2
+                for q in (keep[0], keep[-1]):
+                    d.ellipse([q[0] * S - r, q[1] * S - r, q[0] * S + r, q[1] * S + r], fill=op[2])
+        else:
+            _, x, y, s, f, rgb, anchor = op
+            n = len(s) if frac >= 1 else int(len(s) * frac)
+            if n:
+                if anchor[0] != "l" and n < len(s):        # keep the final position while writing on
+                    full = f.getlength(s)
+                    x0 = x * S - (full / 2 if anchor[0] == "m" else full)
+                    d.text((x0, y * S), s[:n], font=f, fill=rgb, anchor="l" + anchor[1])
+                else:
+                    d.text((x * S, y * S), s[:n], font=f, fill=rgb, anchor=anchor)
+
+
+def chrome(im, sb, sc, lang, alpha):
+    """Section label, citation, disclosure and caption box."""
+    d = ImageDraw.Draw(im)
+    if sc.get("section"):
+        f = font("handb", 34)
+        t = tr(sc["section"], lang)
+        d.text((60 * S, 48 * S), t, font=f, fill=PAL["orange"], anchor="lm")
+        wdt = f.getlength(t)
+        d.line([(60 * S, 72 * S), (60 * S + wdt, 74 * S)], fill=PAL["orange"], width=3 * S)
+    fs = font("sans", 18)
+    for i, ln in enumerate([tr(sb.get("citation", ""), lang), tr(sb.get("disclosure", ""), lang)]):
+        if ln:
+            d.text(((W - 50) * S, (38 + 24 * i) * S), ln, font=fs, fill=PAL["muted"], anchor="rm")
+    cap = tr(sc.get("caption", ""), lang)
+    if cap and alpha > 0:
+        f = font("sans", 31)
+        lines = wrap(cap, f, 1280)
+        lh = 42
+        bw = max(f.getlength(l) for l in lines) / S + 60
+        bh = len(lines) * lh + 28
+        bx, by = (W - bw) / 2, H - 40 - bh
+        layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        a = int(255 * alpha)
+        ld.rounded_rectangle([bx * S, by * S, (bx + bw) * S, (by + bh) * S], radius=10 * S,
+                             fill=(255, 255, 255, a), outline=(*PAL["ink"], a), width=2 * S)
+        for i, ln in enumerate(lines):
+            ld.text((W / 2 * S, (by + 14 + lh * i + lh / 2) * S), ln, font=f, fill=(*PAL["ink"], a), anchor="mm")
+        im.paste(layer, (0, 0), layer)
+
+
+def ease(p):
+    return p * p * (3 - 2 * p)
+
+
+class Scene:
+    def __init__(self, sb, sc, lang):
+        self.sb, self.sc, self.lang = sb, sc, lang
+        self.dur = sc["dur"]
+        self.items = []
+        for i, e in enumerate(sc.get("elements", [])):
+            ops, cost = compile_el(e, lang, seed=hash((sc["id"], i)) % 10000)
+            self.items.append((e.get("at", 0), e.get("dur", 1.0), ops, cost))
+
+    def frame(self, t, bg):
+        im = bg.copy()
+        d = ImageDraw.Draw(im)
+        for at, du, ops, cost in self.items:
+            if t > at:
+                draw_ops(d, ops, cost, ease(min(1, (t - at) / du)))
+        chrome(im, self.sb, self.sc, self.lang, min(1, max(0, (t - self.sc.get("caption_at", 0.3)) / 0.4)))
+        fade = self.sb.get("erase", 0.35)
+        if t > self.dur - fade and not self.sc.get("no_erase"):
+            im = Image.blend(im, bg, min(1, (t - (self.dur - fade)) / fade))
+        return im.reduce(S)
+
+
+# ---------- commands ----------
+
+def load(path):
+    return json.load(open(path, encoding="utf-8"))
+
+
+def texts_of(sc, lang):
+    out = [tr(sc.get("caption", ""), lang)]
+
+    def walk(v):
+        if isinstance(v, dict):
+            if set(v) <= {"en", "fr"}:
+                out.append(tr(v, lang))
+            else:
+                for k, x in v.items():
+                    if k in ("text", "label", "title", "ylabel", "section") or isinstance(x, (list, dict)):
+                        walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, str):
+            out.append(v)
+    walk(sc.get("elements", []))
+    return [t for t in out if t]
+
+
+NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def cmd_check(a):
+    sb = load(a.scenes)
+    errs, warns = [], []
+    total = sum(s["dur"] for s in sb["scenes"])
+    print(f"length {total:.0f} s, {len(sb['scenes'])} scenes")
+    lo, hi = sb.get("length", [60, 150])
+    if not lo <= total <= hi:
+        errs.append(f"length {total:.0f} s outside {lo} to {hi} s")
+    if not sb.get("disclosure"):
+        errs.append("disclosure missing")
+    if "—" in json.dumps(sb, ensure_ascii=False):
+        errs.append("em-dash found")
+    material = re.sub(r"(?<=\d)[   ](?=\d{3})", ",", "".join(open(m, encoding="utf-8").read() for m in a.material or []))
+    for lang in sb.get("langs", ["en"]):
+        for sc in sb["scenes"]:
+            cap = tr(sc.get("caption", ""), lang)
+            if not cap and not sc.get("end"):
+                errs.append(f"{sc['id']} ({lang}): no caption")
+            need = len(cap) / sb.get("read_cps", 15) + 1.0
+            if cap and sc["dur"] < need:
+                errs.append(f"{sc['id']} ({lang}): caption needs {need:.1f} s to read, scene is {sc['dur']} s")
+            last = max([e.get("at", 0) + e.get("dur", 1) for e in sc.get("elements", [])] or [0])
+            if last > sc["dur"] - 1.0:
+                warns.append(f"{sc['id']}: drawing ends {last:.1f} s, less than 1 s of hold before the cut")
+            if material:
+                nums = set()
+                for t in texts_of(sc, lang):
+                    for n in NUM.findall(t.replace(" ", ",").replace(" ", ",")):
+                        n = n.rstrip(",.")
+                        if lang == "fr" and re.fullmatch(r"\d+,\d{1,2}", n):
+                            n = n.replace(",", ".")
+                        nums.add(n)
+                allowed = set(str(x) for x in sb.get("allowed_numbers", []))
+                for n in sorted(nums):
+                    if n in allowed:
+                        continue
+                    if not re.search(r"(?<!\d)(?<!\d\.)" + re.escape(n) + r"(?!\d)(?!\.\d)", material):
+                        errs.append(f"{sc['id']} ({lang}): number {n} not found in the material")
+    for w in warns:
+        print("warn:", w)
+    for e in errs:
+        print("ERROR:", e)
+    print("check passed" if not errs else f"{len(errs)} error(s)")
+    sys.exit(1 if errs else 0)
+
+
+def cmd_still(a):
+    sb = load(a.scenes)
+    sc = next(s for s in sb["scenes"] if s["id"] == a.id)
+    t = a.t if a.t is not None else sc["dur"] - sb.get("erase", 0.35) - 0.05
+    Scene(sb, sc, a.lang).frame(t, background()).save(a.out)
+    print(a.out)
+
+
+def cmd_sheet(a):
+    sb = load(a.scenes)
+    bg = background()
+    shots = []
+    for sc in sb["scenes"]:
+        im = Scene(sb, sc, a.lang).frame(sc["dur"] - sb.get("erase", 0.35) - 0.05, bg)
+        shots.append((sc["id"], im.resize((640, 360), Image.LANCZOS)))
+    cols = 3
+    sheet = Image.new("RGB", (cols * 650 + 10, ((len(shots) + cols - 1) // cols) * 400 + 10), (255, 255, 255))
+    d = ImageDraw.Draw(sheet)
+    for i, (sid, im) in enumerate(shots):
+        x, y = 10 + (i % cols) * 650, 10 + (i // cols) * 400
+        sheet.paste(im, (x, y))
+        d.text((x, y + 365), sid, fill=(200, 0, 0))
+    sheet.save(a.out)
+    print(a.out)
+
+
+def _render_scene(args):
+    sb, idx, lang, fps, path = args
+    sc = sb["scenes"][idx]
+    scene, bg = Scene(sb, sc, lang), background()
+    n = int(round(sc["dur"] * fps))
+    p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+                          "-r", str(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+                          "-preset", "medium", path], stdin=subprocess.PIPE)
+    for k in range(n):
+        p.stdin.write(scene.frame(k / fps, bg).tobytes())
+    p.stdin.close()
+    p.wait()
+    return path
+
+
+def cmd_render(a):
+    sb = load(a.scenes)
+    only = set(a.only.split(",")) if a.only else None
+    idx = [i for i, s in enumerate(sb["scenes"]) if not only or s["id"] in only]
+    tmp = tempfile.mkdtemp(prefix="wb_", dir=os.environ.get("TMPDIR"))
+    parts = [os.path.join(tmp, f"s{i:02d}.mp4") for i in idx]
+    # one child process per scene, at most `workers` at a time (plain subprocesses: process pools need
+    # semaphores, which the Claude Code sandbox blocks)
+    queue, running = list(zip(idx, parts)), []
+    while queue or running:
+        while queue and len(running) < a.workers:
+            i, path = queue.pop(0)
+            running.append(subprocess.Popen([sys.executable, os.path.abspath(__file__), "_scene", a.scenes, str(i),
+                                             a.lang, str(a.fps), path]))
+        running[0].wait()
+        if running[0].returncode:
+            sys.exit("scene render failed")
+        running.pop(0)
+    lst = os.path.join(tmp, "list.txt")
+    open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
+    cmd = ["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst]
+    if a.audio:
+        cmd += ["-i", a.audio, "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest"]
+    else:
+        cmd += ["-c", "copy"]
+    cmd += ["-metadata", f"comment={tr(sb.get('disclosure', ''), a.lang)}", "-movflags", "+faststart", a.out]
+    subprocess.run(cmd, check=True)
+    print(a.out)
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "_scene":          # internal: render one scene to an MP4 part
+        _, _, path, i, lang, fps, out = sys.argv
+        _render_scene((load(path), int(i), lang, int(fps), out))
+        return
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    c = sp.add_parser("check"); c.add_argument("scenes"); c.add_argument("--material", nargs="*")
+    c = sp.add_parser("sheet"); c.add_argument("scenes"); c.add_argument("out"); c.add_argument("--lang", default="en")
+    c = sp.add_parser("still"); c.add_argument("scenes"); c.add_argument("id"); c.add_argument("out")
+    c.add_argument("--t", type=float); c.add_argument("--lang", default="en")
+    c = sp.add_parser("render"); c.add_argument("scenes"); c.add_argument("out"); c.add_argument("--lang", default="en")
+    c.add_argument("--fps", type=int, default=30); c.add_argument("--audio"); c.add_argument("--only")
+    c.add_argument("--workers", type=int, default=4)
+    a = ap.parse_args()
+    {"check": cmd_check, "sheet": cmd_sheet, "still": cmd_still, "render": cmd_render}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()
+RKIT_EOF_91
 
 mkdir -p "$T/skills/video/templates"
-cat > "$T/skills/video/templates/storyboard.json" <<'RKIT_EOF_90'
+cat > "$T/skills/video/templates/storyboard.json" <<'RKIT_EOF_92'
 {
   "title": "L'IA et les premiers emplois",
   "lang": "fr",
@@ -5709,10 +6436,10 @@ cat > "$T/skills/video/templates/storyboard.json" <<'RKIT_EOF_90'
     { "id": "fin", "visual": { "type": "end", "lines": ["Sources : à remplacer par les sources de la note.", "Note complète : lien."] } }
   ]
 }
-RKIT_EOF_90
+RKIT_EOF_92
 
 mkdir -p "$T/skills/writing"
-cat > "$T/skills/writing/SKILL.md" <<'RKIT_EOF_91'
+cat > "$T/skills/writing/SKILL.md" <<'RKIT_EOF_93'
 ---
 name: writing
 description: "Planning-first writing and its delivery: your structure plus evidence before any draft, op-ed pitches, research agenda, learning from your edits, voice corpus, LaTeX compile and Overleaf sync. Modes: plan, ideas, agenda, edits, voice, compile, overleaf. Use for /writing, /plan-writing, /op-ed-ideas, /research-agenda, /learn-from-edits, /voice-pack, /compile-paper, /overleaf; \"plan this\", \"help me plan the paper\", \"here is my structure\", \"article ideas\", \"idea generator\", \"angles for a piece with <co-authors>\", \"research agenda\", \"does this idea fit the agenda\", \"analyze my edits\", \"learn from what I sent\", \"build the voice pack\", \"update my voice rules from real samples\", \"compile\", \"build the PDF\", \"latexmk\", \"pull from Overleaf\", \"push to Overleaf\"."
@@ -5771,10 +6498,10 @@ Works in a local clone of the Overleaf project (Overleaf menu: Git, which needs 
 
 ## Never (all modes)
 Send email or share a doc; commit or push without your yes; edit `~/.claude/rules` without your yes; write your analysis or soundbites; invent a figure, quote or co-author position.
-RKIT_EOF_91
+RKIT_EOF_93
 
 mkdir -p "$T/skills/writing/references"
-cat > "$T/skills/writing/references/agenda.md" <<'RKIT_EOF_92'
+cat > "$T/skills/writing/references/agenda.md" <<'RKIT_EOF_94'
 # `agenda`: long-term research agenda
 
 Carried over from `research-agenda`. Sub-arguments: `draft [brainstorm file] | update <change> | review | fit <idea>`.
@@ -5829,10 +6556,10 @@ intersections where projects sit, and the projects tagged to them.
 - Do not share, email or upload the document. You send it himself.
 - Do not run deep research (`anthropic-skills:deep-research`) or `/lit-review` inside a `draft`: themes come
   first. Suggest a `/lit-review` once an intersection is chosen.
-RKIT_EOF_92
+RKIT_EOF_94
 
 mkdir -p "$T/skills/writing/references"
-cat > "$T/skills/writing/references/compile.md" <<'RKIT_EOF_93'
+cat > "$T/skills/writing/references/compile.md" <<'RKIT_EOF_95'
 # `compile`: compile a LaTeX document
 
 Carried over from `compile-paper` (adapted from Arnaud Dyèvre, CC BY 4.0). Never edits manuscript content.
@@ -5902,10 +6629,10 @@ README so both agents use the same command. To checkpoint later, invoke `/sessio
 For Overleaf projects, pull first with `/writing overleaf pull` and build the local copy; never push to Overleaf from this skill.
 
 *Adapted from Arnaud Dyèvre, AI agents for economic research (2026), CC BY 4.0.*
-RKIT_EOF_93
+RKIT_EOF_95
 
 mkdir -p "$T/skills/writing/references"
-cat > "$T/skills/writing/references/edits.md" <<'RKIT_EOF_94'
+cat > "$T/skills/writing/references/edits.md" <<'RKIT_EOF_96'
 # `edits`: learn from your edits
 
 Carried over from `learn-from-edits` (adapted from claudeblattman.com/how-i-improve-the-work, MIT). Arguments: `[draft file | --since 7d]`.
@@ -5934,10 +6661,10 @@ Folders (create if missing): `~/claude-system/voice/learning/`
 6. **Regressions.** If you say a register "used to work better", run `/review council --type decision` on the last 3 accepted rules for that file before changing anything.
 
 Never send, delete or modify emails. Rule files are edited without asking only inside the limits of step 5 (additions from your own edits, old version archived, every change reported); any other change to a rule file needs your yes.
-RKIT_EOF_94
+RKIT_EOF_96
 
 mkdir -p "$T/skills/writing/references"
-cat > "$T/skills/writing/references/ideas.md" <<'RKIT_EOF_95'
+cat > "$T/skills/writing/references/ideas.md" <<'RKIT_EOF_97'
 # `ideas`: co-authored op-ed idea generator
 
 Carried over from `op-ed-ideas`. Assets: `~/.claude/skills/writing/assets/article-voice.md`, `~/.claude/skills/writing/assets/example-pitch-book.html`.
@@ -5986,10 +6713,10 @@ in the project folder.
 - Every hook about a co-author must carry a source URL and date. No invented positions.
 - Mark anything taken from a seed article that could not be verified independently.
 - Do not contact co-authors or send anything. Draft pitch emails only.
-RKIT_EOF_95
+RKIT_EOF_97
 
 mkdir -p "$T/skills/writing/references"
-cat > "$T/skills/writing/references/plan.md" <<'RKIT_EOF_96'
+cat > "$T/skills/writing/references/plan.md" <<'RKIT_EOF_98'
 # `plan`: plan first, then Gemini drafts
 
 Carried over from `plan-writing` (frontmatter there: effort medium). Arguments: `[project] [--from wispr|file|chat] [--doc google|word|md]`.
@@ -6030,10 +6757,10 @@ You edit the plan (moves, cuts, writes your analysis). Re-run step 2 only for ne
 - Save the plan before and after your edits in `<project>/plan/`. At the end, log in `~/claude-system/writing-learning/plans.md`: what you cut, added or reordered, which suggestions you took. Rules proposed from 2 or more plans, applied on your yes (same method as `/writing edits`).
 
 Never write your analysis or your soundbites. Never send or share the doc without your yes.
-RKIT_EOF_96
+RKIT_EOF_98
 
 mkdir -p "$T/templates"
-cat > "$T/templates/AGENTS.md" <<'RKIT_EOF_97'
+cat > "$T/templates/AGENTS.md" <<'RKIT_EOF_99'
 # Entry point for other agents (Codex, Gemini CLI)
 
 Read CLAUDE.md in this folder: it holds the project rules for every agent. Then read README.md and
@@ -6042,10 +6769,10 @@ the latest entry of PROJECT_HISTORY.md. Record what you did with a dated entry i
 explicit yes; keep raw data read-only.
 
 <!-- Adapted from Arnaud Dyèvre, AI agents for economic research (2026), CC BY 4.0. -->
-RKIT_EOF_97
+RKIT_EOF_99
 
 mkdir -p "$T/templates"
-cat > "$T/templates/PROJECT_HISTORY.md" <<'RKIT_EOF_98'
+cat > "$T/templates/PROJECT_HISTORY.md" <<'RKIT_EOF_100'
 # Project history
 
 Shared handoff between you, co-authors, Claude Code and any other agent. Stable conventions live
@@ -6065,10 +6792,10 @@ never paste data, transcripts or drafts here.
   checked (only checks actually run), decisions, next step.
 
 <!-- Adapted from Arnaud Dyèvre, AI agents for economic research (2026), CC BY 4.0. -->
-RKIT_EOF_98
+RKIT_EOF_100
 
 mkdir -p "$T/templates/document_dump"
-cat > "$T/templates/document_dump/README.md" <<'RKIT_EOF_99'
+cat > "$T/templates/document_dump/README.md" <<'RKIT_EOF_101'
 # Document inbox
 
 Keep this folder and this README. It is the landing zone for documents, screenshots, pasted material
@@ -6090,7 +6817,7 @@ one; never clear the folder wholesale. `outputs/archive/` is local: it is backed
 project folder is (Dropbox projects are).
 
 <!-- Adapted from Arnaud Dyèvre, AI agents for economic research (2026), CC BY 4.0. -->
-RKIT_EOF_99
+RKIT_EOF_101
 
 zsh "$T/install.sh"
 print "Kit files kept in $T (README.md explains each piece)."
