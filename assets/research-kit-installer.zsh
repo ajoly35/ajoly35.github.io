@@ -1237,7 +1237,7 @@ argument-hint: "run [new <topic> | resume | phase <n> | screen <pdf>] | learn <t
 
 Absorbs: lit-review, learn-topic, fetch-sources, ingest-paper, pdf-chunker, lit-review-digest, lit-review-verify. Retires the `/deep-research` and `/dr-synthesize` commands: use the built-in `anthropic-skills:deep-research` skill for the deep-research pass.
 
-Method kit: `~/.claude/skills/lit-review/method/` (`PLAYBOOK.md`, `prompts.md`, `templates/`, `scripts/`, `RETROSPECTIVE.md`). The canonical copy is `~/.claude/skills/lit-review/method/`; when it changes, recopy it here (see MIGRATION.md for the edits this copy carries).
+Method kit: `~/.claude/skills/lit-review/method/` (`PLAYBOOK.md`, `prompts.md`, `templates/`, `scripts/`, `RETROSPECTIVE.md`). The canonical copy is `~/.claude/skills/lit-review/method/`; when it changes, recopy it here (see MIGRATION.md for the edits this copy carries). **Since 7 Dec 2026 this copy is ahead of the canonical one** (public-reports track, Phase 4b ranking, ranking columns in the ledger): do not overwrite it; copy this one back to the canonical folder instead.
 
 ## Modes
 
@@ -1260,16 +1260,18 @@ Arguments: `new <topic>` (set up a new project in the current directory), `resum
    - Phase 1 discovery has a fourth track, **public and policy reports**: report agents search the official sites and report databases of the institutions chosen at kickoff for this topic and these countries (PLAYBOOK Phase 1, step 6), not only OpenAlex.
    - `ledger.csv` has `source_type` = academic / public-report / think-tank / statistics. Reports are scored on `validity` too: 3 = official evaluation with a causal design or audited costing; 2 = official statistics or costing without evaluation; 1 = descriptive report; 0 = advocacy.
    - **Screening rule, every source type: Tier A = validity >= 2 and relevance >= 2.** Tier B = one of the two >= 2 and the other 1. Tier C = everything else. A heavily cited source with validity <= 1 is context, never evidence for a causal claim.
+   - **Tiers filter, they do not rank.** After the full read, PLAYBOOK Phase 4b re-scores every Tier A source: `validity_final` = min(identification, threats addressed, data and power), plus `idea` 0 to 3; rank by validity_final, idea, relevance, recency. A second agent scores blind and you hand-scores 10; report weighted kappa (target >= 0.6). You approve the ranked table.
    - Synthesis and write-up keep the two strands visible: academic evidence, then what public reports say, then where they agree or conflict (and why: scope, date, method, commissioner).
-4. Keep `ledger.csv` as the single evidence record (schema in `method/templates/ledger-schema.md`). Never supply a figure from a press release or search snippet. Resolve every identifier. Run a retraction check before citing.
-5. Batch every PDF request to you into one list per phase (try `fetch` first).
-6. Before drafting, get your approval of the thesis and outline (Phase 5 gate).
-7. Draft in the empirical literature review register of `~/.claude/skills/lit-review/method/style.md`: Definitions paragraph first, every figure with a comparison group and date, a context line per study, bulk citation for agreeing studies, a mechanism per key finding, no jargon. Build every paragraph as point, evidence, analysis (one point per paragraph), and open the review by defining its important terms from a landmark reference. Run the **reader-comprehension pass** in `PLAYBOOK.md` Phase 6 before the gate, then the **usefulness verifier** (Phase 7): a separate cold agent that deletes every sentence that adds nothing. Prose sections go through `gemini-write --type paper` per `~/.claude/rules/gemini-writing.md`.
-8. After every compile, run `python3 ~/.claude/skills/lit-review/method/scripts/check_draft.py`; delete build files.
-9. Update `STATUS.md` at every gate.
-10. Structure each design section around one exemplar at full detail (data, treatment, comparison, timing, bounded result), with the other studies of that design cited as a group. Redraft from your latest copy (`/writing overleaf pull`) as `review-vN.tex`.
-11. Handwritten comments (photos): transcribe to a new `raw-inputs/` file mapped to the exact text with a confidence column, give the user a `.docx` with Word comments to approve, redraft in a new `.tex`, and ask about anything unreadable.
-12. **Name every PDF in `papers/` as `authors-year-short-title.pdf`** (lowercase, hyphens, surnames of up to four authors, else `firstauthor-et-al`; e.g. `lambert-schindler-2026-broken-ladder-ai-remote-work.pdf`; reports: `institution-year-short-title.pdf`, e.g. `igf-igas-2024-absences-fonction-publique.pdf`), so your supervisor can see at a glance which file is which. When a PDF arrives with a download name (`ssrn-5516798.pdf`, `w34859.pdf`, `TheShort-term..._preview.pdf`, a title with spaces), read its first page, rename it, and record old -> new in a new `raw-inputs/` file. Two versions of one paper: add the month (`2026-07`, `2026-08`). Keep a "not for circulation" flag in the name. Update `seed-papers.md` and the ledger's `local_pdf` column to the new names.
+4. **Full text by default (you, 7 Dec 2026).** Before using any figure, open the full document whenever it is accessible (open PDF, HTML, library access through Chrome), extracted as text (`pdftotext`, or `read` for long papers), not only the abstract or a search extract. Record `read_level` = full / partial (which sections) / abstract / snippet for every source, and in every output mark figures not read in the full text ([ABS], [SNIP]) and list them under "not checked". Never present an abstract or search-extract figure as checked. Cost, measured on the 20 PDFs of the pilot review: a paper is about 18,000 tokens at the median (27,000 mean, 70,000 max) against about 350 for an abstract; to save tokens read abstract, introduction, data and design, and the results tables first, then the rest only where a figure or definition lives.
+5. Keep `ledger.csv` as the single evidence record (schema in `method/templates/ledger-schema.md`). Never supply a figure from a press release or search snippet. Resolve every identifier. Run a retraction check before citing.
+6. Batch every PDF request to you into one list per phase (try `fetch` first).
+7. Before drafting, get your approval of the thesis and outline (Phase 5 gate).
+8. Draft in the empirical literature review register of `~/.claude/skills/lit-review/method/style.md`: Definitions paragraph first, every figure with a comparison group and date, a context line per study, bulk citation for agreeing studies, a mechanism per key finding, no jargon. Build every paragraph as point, evidence, analysis (one point per paragraph), and open the review by defining its important terms from a landmark reference. Run the **reader-comprehension pass** in `PLAYBOOK.md` Phase 6 before the gate, then the **usefulness verifier** (Phase 7): a separate cold agent that deletes every sentence that adds nothing. Prose sections go through `gemini-write --type paper` per `~/.claude/rules/gemini-writing.md`.
+9. After every compile, run `python3 ~/.claude/skills/lit-review/method/scripts/check_draft.py`; delete build files.
+10. Update `STATUS.md` at every gate.
+11. Structure each design section around one exemplar at full detail (data, treatment, comparison, timing, bounded result), with the other studies of that design cited as a group. Redraft from your latest copy (`/writing overleaf pull`) as `review-vN.tex`.
+12. Handwritten comments (photos): transcribe to a new `raw-inputs/` file mapped to the exact text with a confidence column, give the user a `.docx` with Word comments to approve, redraft in a new `.tex`, and ask about anything unreadable.
+13. **Name every PDF in `papers/` as `authors-year-short-title.pdf`** (lowercase, hyphens, surnames of up to four authors, else `firstauthor-et-al`; e.g. `lambert-schindler-2026-broken-ladder-ai-remote-work.pdf`; reports: `institution-year-short-title.pdf`, e.g. `igf-igas-2024-absences-fonction-publique.pdf`), so your supervisor can see at a glance which file is which. When a PDF arrives with a download name (`ssrn-5516798.pdf`, `w34859.pdf`, `TheShort-term..._preview.pdf`, a title with spaces), read its first page, rename it, and record old -> new in a new `raw-inputs/` file. Two versions of one paper: add the month (`2026-07`, `2026-08`). Keep a "not for circulation" flag in the name. Update `seed-papers.md` and the ledger's `local_pdf` column to the new names.
 
 ## `read`: long PDF in chunks
 For any paper over 20 pages, or when a figure or definition must be traced to its page.
@@ -1359,6 +1361,8 @@ Rules, in order:
 2. On-topic and (cited by ≥2 seeds **or** ≥100 citations **or** from the adversarial pass) →
    **must** be individually resolved: verified or rejected with a reason.
 3. Everything else on-topic → score it, then tier it (one-line reason per score).
+   These scores are provisional (usually from the abstract): the tiers filter, they do
+   not rank. Tier A is re-scored and ranked from the full text in Phase 4b.
    - `validity` 0 to 3, from the design and its assumptions: 3 = RCT, or a
      quasi-experiment (DiD / event study / IV / RD / SDiD) whose identifying
      assumption is tested (pre-trends, first stage, placebo); 2 = quasi-experiment
@@ -1416,10 +1420,38 @@ whether you have permission to cite.
 Rules:
 - Figures come only from the paper itself. Press releases and search summaries
   are leads; they never supply a figure.
+- Full text by default: open every accessible document as text before extracting; fill `read_level`
+  (full / partial / abstract / snippet). Ranking (Phase 4b) needs `read_level` = full or partial
+  covering design and results; otherwise keep the provisional score, marked [ABS].
 - If the working paper and published versions differ, use the published version and note both.
 - Retraction check for every paper cited.
 
-**Gate:** every row that will be cited has figures with a page reference and `retraction_checked=yes`.
+### Phase 4b: Ranking (full text, Tier A; added 7 Dec 2026)
+Phase 2 tiers are a filter from the abstract; they do not rank. After the full read,
+re-score each Tier A paper, one line and one page reference per score:
+- `v_ident` 0 to 3: the Phase 2 validity scale, now checked against the paper.
+- `v_threats` 0 to 3: threats addressed for this design. DiD / event study: pre-trends
+  shown, staggered-adoption-robust estimator when adoption is staggered. IV: first-stage
+  F > 10, exclusion restriction argued. RD: manipulation (density) test, bandwidth
+  robustness. RCT: attrition, balance, compliance. All: placebo or falsification test.
+  3 = all relevant ones addressed, 2 = most, 1 = few, 0 = none.
+- `v_data` 0 to 3: sample size and power (confidence intervals, minimum detectable
+  effect), measurement of treatment and outcome (validated or not), data quality.
+- `validity_final` = min(`v_ident`, `v_threats`, `v_data`). A paper is only as strong
+  as its weakest part.
+- `idea` 0 to 3: 3 = changes what we believe on the review question (new causal answer,
+  new mechanism, or credible contradiction of the consensus); 2 = extends a known result
+  to a new setting or new data; 1 = replication or marginal; 0 = none. Check the authors'
+  stated contribution against their own reference list. Citation speed and venue are
+  signals, never the score.
+- `rank`: sort Tier A by `validity_final`, then `idea`, then `relevance`, then recency.
+- **Agreement check (the scorer is a measurement instrument):** a second agent scores
+  `v_ident`, `v_threats`, `v_data` and `idea` blind (`rater2_*`). You hand-scores 10
+  Tier A papers (all, if fewer). Report weighted kappa per score (target ≥ 0.6) in
+  `STATUS.md`; resolve every gap larger than one point by reading the cited page.
+  Your overrides go in `author_override` with a reason.
+
+**Gate:** every row that will be cited has figures with a page reference and `retraction_checked=yes`; every Tier A row has the four scores, `validity_final`, `rank` and the second rater's scores; you have approved the ranked Tier A table.
 
 ## Phase 5: Synthesis before prose
 From the ledger, build (in `raw-inputs/synthesis.md`):
@@ -1980,12 +2012,22 @@ rows and update the `status`/`notes` fields; never delete rows.
 | `design` | RCT / quasi-exp / DiD / event study / IV / SDiD / descriptive / theory | `DiD` |
 | `validity` | 0 to 3, design and tested assumptions (Phase 2); reports on the report scale (3 = causal official evaluation or audited costing, 2 = official statistics or costing without evaluation, 1 = descriptive, 0 = advocacy) | `3` |
 | `relevance` | 0 to 3, fit to the review question (Phase 2) | `2` |
+| `v_ident` | 0 to 3, identification checked in the full text (Phase 4b) | `3` |
+| `v_threats` | 0 to 3, design-specific threats addressed (Phase 4b) | `2` |
+| `v_data` | 0 to 3, sample size, power, measurement (Phase 4b) | `2` |
+| `validity_final` | min(v_ident, v_threats, v_data) | `2` |
+| `idea` | 0 to 3, contribution to the review question (Phase 4b) | `3` |
+| `score_refs` | page for each Phase 4b score | `pp.12, 31, 8; intro p.3` |
+| `rank` | position in Tier A (validity_final, idea, relevance, recency) | `4` |
+| `rater2_v_ident`, `rater2_v_threats`, `rater2_v_data`, `rater2_idea` | blind second agent | `3;2;1;3` |
+| `author_override` | your score change + reason | `idea 3→2: known result, new country` |
 | `treatment` | how exposure or adoption is measured | `Eloundou exposure + WFH exposure` |
 | `country` | ISO codes | `US;GB;CA;AU` |
 | `period` | data window | `2017–2025` |
 | `outcome_type` | productivity / stock / flow (hires) / postings / wages | `flow` |
 | `headline` | figures exactly as the paper states them | `2 SD exposure → about −5pp junior share of hires; GenAI → ~0 jointly` |
 | `fig_ref` | page or line in the PDF | `abstract; p.2` |
+| `read_level` | full / partial (sections) / abstract / snippet: how the source was actually read | `full` |
 | `heterogeneity` | age/skill splits reported | |
 | `confound_controls` | e.g. WFH, monetary policy, pre-trends | `WFH (joint)` |
 | `provider` | data provider | `Revelio; Lightcast` |
@@ -1998,7 +2040,7 @@ RKIT_EOF_36
 
 mkdir -p "$T/skills/lit-review/method/templates"
 cat > "$T/skills/lit-review/method/templates/ledger.csv" <<'RKIT_EOF_37'
-id,authors,year,title,venue_id,url,local_pdf,source,source_type,seed_cites,status,reason,design,validity,relevance,treatment,country,period,outcome_type,headline,fig_ref,heterogeneity,confound_controls,provider,version_checked,retraction_checked,notes
+id,authors,year,title,venue_id,url,local_pdf,source,source_type,seed_cites,status,reason,design,validity,relevance,v_ident,v_threats,v_data,validity_final,idea,score_refs,rank,rater2_v_ident,rater2_v_threats,rater2_v_data,rater2_idea,author_override,treatment,country,period,outcome_type,headline,fig_ref,read_level,heterogeneity,confound_controls,provider,version_checked,retraction_checked,notes
 RKIT_EOF_37
 
 mkdir -p "$T/skills/lit-review/references"
