@@ -5793,9 +5793,10 @@ Style reference: references/style-whiteboard.md. Scene schema: references/whiteb
   whiteboard.py sheet  <scenes.json> <out.png> [--lang en]               contact sheet: last frame of every scene
   whiteboard.py still  <scenes.json> <scene-id> <out.png> [--t SEC] [--lang en]
   whiteboard.py render <scenes.json> <out.mp4> [--lang en] [--fps 30] [--audio FILE] [--only ID,ID]
+  whiteboard.py voice-track <scenes.json> <voice_dir> --out-scenes S.json --track T.wav [--pitch 1] [--meta JSON]
 
 Silent by default (captions carry the story, as in social autoplay). A voice track, if any, is made with
-video.py tts (paid, your yes first) and passed with --audio. Nothing is posted anywhere.
+one paid clip per scene (your yes first), fitted with voice-track, and passed with --audio. Nothing is posted.
 """
 import argparse, json, math, os, random, re, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -6437,6 +6438,53 @@ def cmd_render(a):
     print(a.out)
 
 
+def _probe_dur(f):
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f],
+                                capture_output=True, text=True, check=True).stdout)
+
+
+def cmd_voice_track(a):
+    """One voice clip per scene (<voice_dir>/<scene id>.mp3|.wav) -> one track that fits the scenes.
+    Optional pitch shift (semitones, tempo kept), each scene stretched to lead + clip + hold (never shortened),
+    clip delayed by `lead` and padded with silence to the scene length, concatenated, loudness-normalised.
+    Writes a new scenes file (the silent one is untouched) and the track. Free: ffmpeg only."""
+    sb = load(a.scenes)
+    k = 2 ** (a.pitch / 12)
+    work = os.path.join(a.voice_dir, "track-parts")
+    os.makedirs(work, exist_ok=True)
+    parts, missing = [], []
+    for sc in sb["scenes"]:
+        src = next((os.path.join(a.voice_dir, sc["id"] + e) for e in (".mp3", ".wav")
+                    if os.path.exists(os.path.join(a.voice_dir, sc["id"] + e))), None)
+        if not src:
+            missing.append(sc["id"])
+            continue
+        clip = src
+        if a.pitch:
+            clip = os.path.join(work, sc["id"] + "-pitch.wav")
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-af",
+                            f"asetrate={44100 * k:.0f},aresample=44100,atempo={1 / k:.6f}", "-ar", "44100", clip],
+                           check=True)
+        old = sc["dur"]
+        sc["dur"] = max(old, math.ceil((a.lead + _probe_dur(clip) + a.hold) * 10) / 10)
+        pad = os.path.join(work, f"pad-{sc['id']}.wav")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", clip, "-af",
+                        f"adelay={int(a.lead * 1000)}:all=1,apad", "-t", str(sc["dur"]), "-ar", "44100", "-ac", "1",
+                        pad], check=True)
+        parts.append(pad)
+        print(f"{sc['id']}: {old} -> {sc['dur']} s")
+    if missing:
+        sys.exit("no voice clip for: " + ", ".join(missing))
+    lst = os.path.join(work, "list.txt")
+    open(lst, "w").write("".join(f"file '{os.path.abspath(p)}'\n" for p in parts))
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-af",
+                    "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", a.track], check=True)
+    if a.meta:
+        sb["voice"] = {**sb.get("voice", {}), **json.loads(a.meta)}
+    json.dump(sb, open(a.out_scenes, "w"), ensure_ascii=False, indent=1)
+    print(f"total {sum(s['dur'] for s in sb['scenes']):.1f} s; track {a.track}; scenes {a.out_scenes}")
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "_scene":          # internal: render one scene to an MP4 part
         _, _, path, i, lang, fps, out = sys.argv
@@ -6451,8 +6499,13 @@ def main():
     c = sp.add_parser("render"); c.add_argument("scenes"); c.add_argument("out"); c.add_argument("--lang", default="en")
     c.add_argument("--fps", type=int, default=30); c.add_argument("--audio"); c.add_argument("--only")
     c.add_argument("--workers", type=int, default=4)
+    c = sp.add_parser("voice-track"); c.add_argument("scenes"); c.add_argument("voice_dir")
+    c.add_argument("--out-scenes", required=True); c.add_argument("--track", required=True)
+    c.add_argument("--pitch", type=float, default=0.0); c.add_argument("--lead", type=float, default=0.4)
+    c.add_argument("--hold", type=float, default=0.8); c.add_argument("--meta", help="JSON merged into scenes['voice']")
     a = ap.parse_args()
-    {"check": cmd_check, "sheet": cmd_sheet, "still": cmd_still, "render": cmd_render}[a.cmd](a)
+    {"check": cmd_check, "sheet": cmd_sheet, "still": cmd_still, "render": cmd_render,
+     "voice-track": cmd_voice_track}[a.cmd](a)
 
 
 if __name__ == "__main__":
